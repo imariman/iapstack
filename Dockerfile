@@ -18,7 +18,7 @@ RUN for value in "${IAPSTACK_VERSION}" "${IAPSTACK_COMMIT}"; do \
     && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="${LDFLAGS}" -o /out/iapstack ./cmd/iapstack \
     && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/iapstack-webhook-receiver ./cmd/iapstack-webhook-receiver
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates wget \
     && addgroup -S -g 65532 iapstack \
