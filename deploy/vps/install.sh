@@ -12,6 +12,9 @@
 #                                 new one uses main.
 #   IAPSTACK_REPO                 Repository URL (default: the public IAPStack repository)
 #   IAPSTACK_DIR                  Checkout location (default: /opt/iapstack)
+#   IAPSTACK_IMAGE_REPO           Container registry repository for prebuilt release images
+#                                 (default: ghcr.io/imariman/iapstack for the upstream repo)
+#   IAPSTACK_BUILD_LOCAL          "true" forces a local Docker build even for a release tag
 #   CLOUDFLARE_TUNNEL_TOKEN       Connector token; without it the stack starts without a tunnel
 #   IAPSTACK_BOOTSTRAP_ADMIN_KEY  Bootstrap key to use on first install instead of a generated one
 #   IAPSTACK_INSTALL_BACKUP_CRON  "false" skips the daily backup cron entry
@@ -20,9 +23,12 @@
 # commits, keeps the existing .env so secrets stay valid, and restarts the stack.
 set -eu
 
-IAPSTACK_REPO="${IAPSTACK_REPO:-https://github.com/imariman/iapstack.git}"
+DEFAULT_IAPSTACK_REPO="https://github.com/imariman/iapstack.git"
+IAPSTACK_REPO="${IAPSTACK_REPO:-$DEFAULT_IAPSTACK_REPO}"
 IAPSTACK_DIR="${IAPSTACK_DIR:-/opt/iapstack}"
 IAPSTACK_REF="${IAPSTACK_REF:-}"
+IAPSTACK_IMAGE_REPO="${IAPSTACK_IMAGE_REPO:-}"
+IAPSTACK_BUILD_LOCAL="${IAPSTACK_BUILD_LOCAL:-false}"
 IAPSTACK_INSTALL_BACKUP_CRON="${IAPSTACK_INSTALL_BACKUP_CRON:-true}"
 
 log() { printf '[iapstack-install] %s\n' "$*"; }
@@ -233,18 +239,43 @@ release_tag() {
     }'
 }
 
+# pull_release_image pulls the prebuilt GHCR image for a release tag so small VMs
+# do not spend 15+ minutes compiling Go locally. Returns non-zero to fall back to a
+# local build (custom forks, untagged commits, or explicit IAPSTACK_BUILD_LOCAL=true).
+pull_release_image() {
+  version="$1"
+  [ -n "$version" ] || return 1
+  [ "$IAPSTACK_BUILD_LOCAL" != "true" ] || return 1
+  image_repo="$IAPSTACK_IMAGE_REPO"
+  if [ -z "$image_repo" ]; then
+    [ "$IAPSTACK_REPO" = "$DEFAULT_IAPSTACK_REPO" ] || return 1
+    image_repo="ghcr.io/imariman/iapstack"
+  fi
+  image_ref="${image_repo}:${version}"
+  log "pulling prebuilt release image $image_ref"
+  if docker pull "$image_ref" && docker tag "$image_ref" iapstack-vps:local; then
+    return 0
+  fi
+  log "prebuilt image $image_ref unavailable; falling back to local build"
+  return 1
+}
+
 start_stack() {
   # The image build stamps these into the binary; /readyz reports them.
   IAPSTACK_COMMIT="$(git -C "$IAPSTACK_DIR" rev-parse HEAD)"
   IAPSTACK_VERSION="$(release_tag "$IAPSTACK_COMMIT")"
   export IAPSTACK_COMMIT IAPSTACK_VERSION
-  log "building commit $IAPSTACK_COMMIT${IAPSTACK_VERSION:+ ($IAPSTACK_VERSION)}"
   if [ "$(env_value COMPOSE_PROFILES)" = tunnel ]; then
-    log "building and starting PostgreSQL, IAPStack, and the Cloudflare Tunnel"
+    log "starting PostgreSQL, IAPStack, and the Cloudflare Tunnel"
   else
     log "CLOUDFLARE_TUNNEL_TOKEN is empty: starting without the tunnel"
   fi
-  docker compose up --build -d --wait
+  if pull_release_image "$IAPSTACK_VERSION"; then
+    docker compose up -d --no-build --wait
+  else
+    log "building commit $IAPSTACK_COMMIT${IAPSTACK_VERSION:+ ($IAPSTACK_VERSION)}"
+    docker compose up --build -d --wait
+  fi
   docker image prune -f >/dev/null 2>&1 || true
 }
 
