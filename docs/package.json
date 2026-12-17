@@ -10,6 +10,6 @@
     "check:i18n": "node scripts/pages.mjs --check"
   },
   "devDependencies": {
-    "vite": "^7.1.7"
+    "vite": "^7.3.8"
   }
 }
