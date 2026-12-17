@@ -83,9 +83,10 @@ infrastructure you run.
 - **Flexible topology**: one compact process, or separate API and worker services
 
 Consumable fulfillment, hosted operation, and stores beyond these three are outside
-the v0.1 scope. Customer migration, RevenueCat imports, offerings, and Apple financial
-reports already exist on `main` and are previewed in
-[`v0.2.0-alpha.1`](https://github.com/imariman/iapstack/releases/tag/v0.2.0-alpha.1),
+the v0.1 scope. Post-v0.1 features including customer migration, RevenueCat imports,
+offerings, Apple financial reports, subscription metrics, customer support tools, Apple
+refund consumption answers, and the opt-in MCP endpoint are previewed in
+[`v0.3.0-alpha.1`](https://github.com/imariman/iapstack/releases/tag/v0.3.0-alpha.1),
 but they are not part of the v0.1 release gate. See the [v0.1 scope](docs/v0.1-scope.md)
 for the full boundary.
 
@@ -228,8 +229,8 @@ an architecture overview, and code conventions.
 - [x] Operations dashboard and deployment definitions for cloud, VM, and Kubernetes
 - [x] Flutter, Swift, Kotlin, React Native, Go, and TypeScript SDKs
 - [x] Customer migration, RevenueCat imports, offerings, and Apple financial reports (`v0.2.0-alpha.1`)
-- [x] Subscription metrics, customer support tools, and Apple refund consumption answers (on `main`, not yet released)
-- [x] [MCP endpoint](docs/mcp.md) so AI agents can query and operate IAPStack with least-privilege keys (on `main`, not yet released)
+- [x] Subscription metrics, customer support tools, and Apple refund consumption answers (`v0.3.0-alpha.1`)
+- [x] [MCP endpoint](docs/mcp.md) so AI agents can query and operate IAPStack with least-privilege keys (`v0.3.0-alpha.1`)
 - [ ] Pass the three-provider real-store gates and publish `v0.1.0-rc.1`
 - [ ] Publish stable `v0.1.0`
 - [ ] Publish versioned SDK packages ([#141](https://github.com/imariman/iapstack/issues/141))

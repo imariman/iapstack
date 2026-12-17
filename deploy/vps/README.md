@@ -235,7 +235,9 @@ schema.
 
 Review the release notes, then re-run the installer with the new tag. It backs up the
 database before changing commits, uses the installer from the new commit, keeps
-`.env`, and restarts the stack:
+`.env`, pulls the published GHCR image for release tags (skipping local Go compilation
+on small VMs; pass `IAPSTACK_BUILD_LOCAL=true` to build locally instead), and restarts
+the stack:
 
 ```sh
 sudo IAPSTACK_REF=<tag> sh /opt/iapstack/deploy/vps/install.sh

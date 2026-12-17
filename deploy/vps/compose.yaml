@@ -82,6 +82,8 @@ services:
       IAPSTACK_HUAWEI_ALLOW_PRIVATE_NETWORKS: "false"
       IAPSTACK_WEBHOOK_ALLOW_PRIVATE_NETWORKS: "false"
       IAPSTACK_HTTP_ADDRESS: ":8080"
+      IAPSTACK_PUBLIC_URL: ${IAPSTACK_PUBLIC_URL:-}
+      IAPSTACK_MCP_ENABLED: ${IAPSTACK_MCP_ENABLED:-false}
       IAPSTACK_WORKER_HTTP_ADDRESS: ":8081"
     volumes:
       - ./offerings:/etc/iapstack/offerings:ro
