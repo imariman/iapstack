@@ -69,8 +69,9 @@ IAPStack is configured entirely through environment variables:
 | `IAPSTACK_GRAFANA_EXPORT_INTERVAL` | `1m` | Direct OTLP metric export interval |
 | `IAPSTACK_GRAFANA_EXPORT_TIMEOUT` | `10s` | Deadline for one direct OTLP export attempt |
 | `IAPSTACK_MCP_ENABLED` | `false` | Serve the [MCP endpoint](#mcp-endpoint) at `/mcp` from `server` and `api` modes; `true` or `false` |
-| `IAPSTACK_MCP_MAX_CONCURRENT_REQUESTS_PER_KEY` | `4` | In-flight `/mcp` requests allowed per API key; further requests get `429` with `Retry-After` |
-| `IAPSTACK_PUBLIC_URL` | none | Absolute `http` or `https` base URL of the API, without credentials, query, or fragment. Only used to print full store notification URLs in the MCP `get_setup_status` tool; never derived from a request `Host` header |
+| `IAPSTACK_MCP_OAUTH_ENABLED` | `false` | Serve opt-in OAuth 2.1 discovery and `/oauth/*` endpoints for hosted MCP clients; requires `IAPSTACK_MCP_ENABLED=true` and an origin-only HTTPS (or loopback HTTP) `IAPSTACK_PUBLIC_URL` |
+| `IAPSTACK_MCP_MAX_CONCURRENT_REQUESTS_PER_KEY` | `4` | In-flight `/mcp` requests allowed per API key or OAuth grant; further requests get `429` with `Retry-After` |
+| `IAPSTACK_PUBLIC_URL` | none | Absolute `http` or `https` base URL of the API, without credentials, query, or fragment. Used for full store notification URLs in `get_setup_status` and as the canonical OAuth issuer/resource origin when `IAPSTACK_MCP_OAUTH_ENABLED=true`; never derived from a request `Host` header |
 
 The local Compose files publish PostgreSQL and the API on `127.0.0.1`. Set
 `IAPSTACK_POSTGRES_BIND_ADDRESS` or `IAPSTACK_HTTP_BIND_ADDRESS` only when an explicit
@@ -332,11 +333,16 @@ manual grants, customer aliases, and catalog definitions. It is off by default.
 When the endpoint is disabled, `/mcp` answers exactly like any other unknown path.
 
 Reverse proxies and ingress controllers that forward an allow-list of paths must add
-the exact path `/mcp` (POST only). The bundled Kubernetes Ingress forwards only `/v1` and
-`/dashboard`; uncomment its `/mcp` entry after enabling the endpoint. Do not rewrite or
-strip the `Authorization` header, and do not buffer responses longer than the 30-second
-server write timeout. The endpoint answers each request with one JSON body and keeps no
-long-lived streams or sessions, so it needs no sticky sessions.
+the exact path `/mcp` (POST only). When `IAPSTACK_MCP_OAUTH_ENABLED=true` is also set
+for hosted MCP clients (Claude.ai, ChatGPT, Claude Desktop), also allow-list
+`/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/mcp`,
+`/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`,
+`/oauth/token`, and `/oauth/revoke`, and apply ingress rate limits to `/oauth/*`. The
+bundled Kubernetes Ingress forwards only `/v1` and `/dashboard`; uncomment its `/mcp`
+entry after enabling the endpoint. Do not rewrite or strip the `Authorization` header,
+and do not buffer responses longer than the 30-second server write timeout. The endpoint
+answers each request with one JSON body and keeps no long-lived streams or sessions, so
+it needs no sticky sessions.
 
 Limits:
 

@@ -31,6 +31,9 @@ const (
 	// accountActorPrefix marks an audit actor that is an administrator account rather than a stored key.
 	// Key ids are hexadecimal, so the prefix cannot collide with one.
 	accountActorPrefix = "account:"
+	// oauthActorPrefix marks an audit actor that is an MCP OAuth grant rather than a stored key.
+	// Key ids are hexadecimal, so the prefix cannot collide with one.
+	oauthActorPrefix = "oauth:"
 	// maxConcurrentPasswordDerivations caps the memory-hard work that unauthenticated password
 	// sign-in attempts can run at once, and separately what account operations can run at once.
 	maxConcurrentPasswordDerivations = 1
@@ -50,8 +53,11 @@ const (
 // Principal is one authenticated administration, application, or agent identity.
 type Principal struct {
 	// KeyID is the stored API key that authenticated the request. It is empty for administrator
-	// accounts and for the bootstrap administrator.
+	// accounts, MCP OAuth grants, and the bootstrap administrator.
 	KeyID string
+	// GrantID identifies the MCP OAuth grant that authenticated the request. Only agent principals
+	// issued through the OAuth 2.1 flow set it.
+	GrantID string
 	// UserID and Username identify the administrator account that signed in with a password.
 	// Both are empty for API keys and for the bootstrap administrator.
 	UserID   string
@@ -264,6 +270,14 @@ func (principal Principal) Validate() error {
 	); err != nil {
 		return err
 	}
+	if principal.GrantID != "" {
+		if principal.Role != persistence.APIKeyRoleAgent {
+			return fmt.Errorf("%s principal must not carry an MCP OAuth grant", principal.Role)
+		}
+		if principal.KeyID != "" {
+			return errors.New("agent principal must not combine an API key with an MCP OAuth grant")
+		}
+	}
 	if principal.Role != persistence.APIKeyRoleAdmin {
 		if principal.UserID != "" || principal.Username != "" || principal.AccountGeneration != 0 {
 			return fmt.Errorf("%s principal must not carry an administrator account", principal.Role)
@@ -359,6 +373,9 @@ func deriveInSlot(
 func (principal Principal) ActorID() string {
 	if principal.KeyID != "" {
 		return principal.KeyID
+	}
+	if principal.GrantID != "" {
+		return oauthActorPrefix + principal.GrantID
 	}
 	if principal.UserID != "" && principal.Username != "" {
 		return accountActorPrefix + principal.UserID + ":" + principal.Username

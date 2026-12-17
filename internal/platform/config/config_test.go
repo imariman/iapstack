@@ -41,6 +41,8 @@ const (
 	telemetryEnvironmentEnvironment = "IAPSTACK_ENVIRONMENT"
 	// mcpEnabledEnvironment names the opt-in MCP endpoint switch.
 	mcpEnabledEnvironment = "IAPSTACK_MCP_ENABLED"
+	// mcpOAuthEnabledEnvironment names the opt-in MCP OAuth 2.1 authorization switch.
+	mcpOAuthEnabledEnvironment = "IAPSTACK_MCP_OAUTH_ENABLED"
 	// mcpConcurrencyEnvironment names the per-key MCP concurrency cap.
 	mcpConcurrencyEnvironment = "IAPSTACK_MCP_MAX_CONCURRENT_REQUESTS_PER_KEY"
 	// publicURLEnvironment names the external API base URL.
@@ -111,6 +113,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.OfferingDirectory != "" {
 		t.Errorf("OfferingDirectory = %q, want empty", cfg.OfferingDirectory)
+	}
+	if cfg.MCPEnabled || cfg.MCPOAuthEnabled {
+		t.Errorf("MCP flags = (%v, %v), want (false, false)", cfg.MCPEnabled, cfg.MCPOAuthEnabled)
 	}
 }
 
@@ -216,6 +221,9 @@ func TestLoadBlankOfferingDirectoryStaysUnset(t *testing.T) {
 	if cfg.OfferingDirectory != "" {
 		t.Errorf("OfferingDirectory = %q, want empty", cfg.OfferingDirectory)
 	}
+	if cfg.MCPEnabled || cfg.MCPOAuthEnabled {
+		t.Errorf("MCP flags = (%v, %v), want (false, false)", cfg.MCPEnabled, cfg.MCPOAuthEnabled)
+	}
 }
 
 // TestLoadMCPSettings verifies the MCP endpoint is off by default and its settings parse strictly.
@@ -283,6 +291,19 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		}},
 		{name: "unsafe telemetry environment", values: map[string]string{telemetryEnvironmentEnvironment: "production/customer"}},
 		{name: "MCP enabled setting", values: map[string]string{mcpEnabledEnvironment: "yes"}},
+		{name: "MCP OAuth enabled setting", values: map[string]string{mcpOAuthEnabledEnvironment: "yes"}},
+		{name: "MCP OAuth without MCP", values: map[string]string{
+			mcpOAuthEnabledEnvironment: "true", publicURLEnvironment: "https://iap.example.com",
+		}},
+		{name: "MCP OAuth without public URL", values: map[string]string{
+			mcpEnabledEnvironment: "true", mcpOAuthEnabledEnvironment: "true",
+		}},
+		{name: "MCP OAuth with public URL path", values: map[string]string{
+			mcpEnabledEnvironment: "true", mcpOAuthEnabledEnvironment: "true", publicURLEnvironment: "https://iap.example.com/iap",
+		}},
+		{name: "MCP OAuth with non-loopback HTTP public URL", values: map[string]string{
+			mcpEnabledEnvironment: "true", mcpOAuthEnabledEnvironment: "true", publicURLEnvironment: "http://iap.example.com",
+		}},
 		{name: "MCP concurrency sign", values: map[string]string{mcpConcurrencyEnvironment: "0"}},
 		{name: "MCP concurrency syntax", values: map[string]string{mcpConcurrencyEnvironment: "four"}},
 		{name: "public URL relative", values: map[string]string{publicURLEnvironment: "iap.example.com"}},
@@ -301,6 +322,25 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 				t.Fatal("Load() error = nil, want validation error")
 			}
 		})
+	}
+}
+
+// TestLoadAcceptsMCPOAuth verifies valid HTTPS and loopback HTTP MCP OAuth configurations.
+func TestLoadAcceptsMCPOAuth(t *testing.T) {
+	t.Parallel()
+
+	for _, rawURL := range []string{"https://iap.example.com", "http://127.0.0.1:8080", "http://localhost:8080"} {
+		cfg, err := config.Load(env(map[string]string{
+			mcpEnabledEnvironment:      "true",
+			mcpOAuthEnabledEnvironment: "true",
+			publicURLEnvironment:       rawURL,
+		}))
+		if err != nil {
+			t.Fatalf("Load(%q) error = %v", rawURL, err)
+		}
+		if !cfg.MCPOAuthEnabled || cfg.PublicURL != rawURL {
+			t.Fatalf("Load(%q) = (%v, %q), want (true, %q)", rawURL, cfg.MCPOAuthEnabled, cfg.PublicURL, rawURL)
+		}
 	}
 }
 

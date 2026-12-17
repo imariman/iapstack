@@ -37,6 +37,20 @@ const (
 	requestIDHeader = "X-Request-ID"
 	// mcpPath is the exact path of the optional MCP endpoint.
 	mcpPath = "/mcp"
+	// mcpOAuthProtectedResourcePath is the RFC 9728 metadata route for /mcp.
+	mcpOAuthProtectedResourcePath = "/.well-known/oauth-protected-resource"
+	// mcpOAuthProtectedResourceMCPPath is the path-scoped RFC 9728 metadata route for /mcp.
+	mcpOAuthProtectedResourceMCPPath = "/.well-known/oauth-protected-resource/mcp"
+	// mcpOAuthAuthorizationServerPath is the RFC 8414 metadata route for /mcp OAuth.
+	mcpOAuthAuthorizationServerPath = "/.well-known/oauth-authorization-server"
+	// mcpOAuthRegisterPath is the RFC 7591 dynamic client registration route.
+	mcpOAuthRegisterPath = "/oauth/register"
+	// mcpOAuthAuthorizePath is the OAuth 2.1 authorization route.
+	mcpOAuthAuthorizePath = "/oauth/authorize"
+	// mcpOAuthTokenPath is the OAuth 2.1 token route.
+	mcpOAuthTokenPath = "/oauth/token"
+	// mcpOAuthRevokePath is the RFC 7009 token revocation route.
+	mcpOAuthRevokePath = "/oauth/revoke"
 )
 
 // ReadyChecker verifies that a required runtime dependency is currently usable.
@@ -58,6 +72,8 @@ type Options struct {
 	// MCPHandler, when set, serves exactly the /mcp path with its own bounded route label.
 	// Nil leaves /mcp to Handler, so a disabled endpoint behaves like any unknown path.
 	MCPHandler http.Handler
+	// MCPOAuthHandler, when set, serves the bounded OAuth 2.1 discovery and token routes for /mcp.
+	MCPOAuthHandler http.Handler
 }
 
 // Server owns the API listener, probes, middleware, and graceful lifecycle.
@@ -128,6 +144,15 @@ func NewWithOptions(options Options) *Server {
 	}
 	if options.MCPHandler != nil {
 		mux.Handle(mcpPath, options.MCPHandler)
+	}
+	if options.MCPOAuthHandler != nil {
+		mux.Handle("GET "+mcpOAuthProtectedResourcePath, options.MCPOAuthHandler)
+		mux.Handle("GET "+mcpOAuthProtectedResourceMCPPath, options.MCPOAuthHandler)
+		mux.Handle("GET "+mcpOAuthAuthorizationServerPath, options.MCPOAuthHandler)
+		mux.Handle("POST "+mcpOAuthRegisterPath, options.MCPOAuthHandler)
+		mux.Handle("GET "+mcpOAuthAuthorizePath, options.MCPOAuthHandler)
+		mux.Handle("POST "+mcpOAuthTokenPath, options.MCPOAuthHandler)
+		mux.Handle("POST "+mcpOAuthRevokePath, options.MCPOAuthHandler)
 	}
 	server.server = &http.Server{
 		Addr:              options.Address,

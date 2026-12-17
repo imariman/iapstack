@@ -213,6 +213,10 @@ func runAPI(
 	if err != nil {
 		return err
 	}
+	mcpOAuthService, err := auth.NewMCPOAuthService(store, cfg.PublicURL)
+	if err != nil {
+		return err
+	}
 	financialReportService, err := financialreports.NewService(
 		store, logger, financialreports.DefaultByteLimit, financialreports.DefaultRowLimit,
 	)
@@ -225,7 +229,7 @@ func runAPI(
 	}
 	api, err := httpapi.New(httpapi.Dependencies{
 		Store: store, Operations: store, Admin: store, Authentication: authentication,
-		AdminSessions: adminSessions, CustomerSessions: customerSessions,
+		AdminSessions: adminSessions, CustomerSessions: customerSessions, MCPOAuth: mcpOAuthService,
 		Credentials: credentialService, Webhooks: webhookService,
 		Verification: verificationService, Scheduler: providerProcessing,
 		Huawei: huaweiAdapter, Apple: appleAdapter, GooglePlay: googlePlayAdapter,
@@ -240,7 +244,9 @@ func runAPI(
 	if err != nil {
 		return err
 	}
-	mcpHandler, err := newMCPHandler(cfg, store, keyring, authentication, financialReportService, logger)
+	mcpHandler, mcpOAuthHandler, err := newMCPHandlers(
+		cfg, store, keyring, authentication, mcpOAuthService, financialReportService, logger,
+	)
 	if err != nil {
 		return err
 	}
@@ -249,34 +255,59 @@ func runAPI(
 		ReadinessTimeout: cfg.ReadinessTimeout, Logger: logger,
 		ReadyChecker: store, Metrics: metricRegistry, Handler: dashboardHandler,
 		MetricsBearerToken: cfg.MetricsBearerToken, MCPHandler: mcpHandler,
+		MCPOAuthHandler: mcpOAuthHandler,
 	})
 	return server.Run(ctx)
 }
 
-// newMCPHandler builds the opt-in MCP endpoint, or returns nil when it is disabled so /mcp stays unrouted.
-func newMCPHandler(
+// newMCPHandlers builds the opt-in MCP endpoint and its optional OAuth 2.1 handler, returning nil
+// handlers when disabled so /mcp and /oauth/* stay unrouted.
+func newMCPHandlers(
 	cfg config.Config,
 	store *postgres.Store,
 	keyring *platformprotection.Keyring,
 	authentication *auth.Service,
+	mcpOAuth *auth.MCPOAuthService,
 	financialReportService *financialreports.Service,
 	logger *slog.Logger,
-) (http.Handler, error) {
+) (http.Handler, http.Handler, error) {
 	if !cfg.MCPEnabled {
-		return nil, nil
+		return nil, nil, nil
+	}
+	var oauthHandler *mcp.OAuthHandler
+	var oauthAuth mcp.OAuthAuthenticator
+	var resourceMetadataURL string
+	if cfg.MCPOAuthEnabled {
+		var err error
+		oauthHandler, err = mcp.NewOAuthHandler(mcp.OAuthOptions{
+			Service:   mcpOAuth,
+			PublicURL: cfg.PublicURL,
+			Logger:    logger,
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		oauthAuth = mcpOAuth
+		resourceMetadataURL = oauthHandler.ResourceMetadataURL()
+		logger.Info("mcp oauth authorization enabled", "issuer", cfg.PublicURL)
 	}
 	handler, err := mcp.NewHandler(mcp.Options{
 		Authentication:              authentication,
+		OAuthAuthentication:         oauthAuth,
+		OAuthResourceMetadataURL:    resourceMetadataURL,
 		ControlPlane:                controlplane.New(mcpControlPlaneDependencies(cfg, store, keyring, financialReportService)),
 		BodyLimit:                   cfg.HTTPBodyLimit,
 		MaxConcurrentRequestsPerKey: cfg.MCPMaxConcurrentRequestsPerKey,
 		Version:                     buildinfo.Current().Version, Logger: logger,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	logger.Info("mcp endpoint enabled", "path", mcp.Path)
-	return handler, nil
+	if oauthHandler == nil {
+		return handler, nil, nil
+	}
+	return handler, oauthHandler, nil
 }
 
 // mcpControlPlaneDependencies assigns each dependency only when it is present. A nil pointer stored in an

@@ -204,6 +204,174 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/admin/mcp-oauth/requests/{request_id}:
+    get:
+      tags: [Administration]
+      operationId: getAdminMCPOAuthRequest
+      summary: Inspect one pending MCP OAuth 2.1 consent request
+      security:
+        - adminBearer: []
+        - dashboardSession: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{24}$'
+      responses:
+        '200':
+          description: Pending MCP OAuth authorization request metadata for dashboard consent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPOAuthRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/admin/mcp-oauth/requests/{request_id}/approve:
+    post:
+      tags: [Administration]
+      operationId: approveAdminMCPOAuthRequest
+      summary: Approve a pending MCP OAuth 2.1 consent request for one project
+      security:
+        - adminBearer: []
+        - dashboardSession: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{24}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MCPOAuthApproveRequest'
+      responses:
+        '200':
+          description: Approved grant ID and callback URL carrying the single-use authorization code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPOAuthDecision'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/admin/mcp-oauth/requests/{request_id}/deny:
+    post:
+      tags: [Administration]
+      operationId: denyAdminMCPOAuthRequest
+      summary: Deny a pending MCP OAuth 2.1 consent request
+      security:
+        - adminBearer: []
+        - dashboardSession: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{24}$'
+      responses:
+        '200':
+          description: Callback URL carrying OAuth access_denied parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPOAuthDecision'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/admin/mcp-oauth/grants:
+    get:
+      tags: [Administration]
+      operationId: listAdminMCPOAuthGrants
+      summary: List one page of secret-free MCP OAuth 2.1 grants
+      security:
+        - adminBearer: []
+        - dashboardSession: []
+      parameters:
+        - name: page_token
+          in: query
+          required: false
+          description: Public id of the last grant on the previous page. Omit to list the newest grants.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: One page of MCP OAuth grants ordered newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPOAuthGrantCollection'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/admin/mcp-oauth/grants/{grant_id}:
+    delete:
+      tags: [Administration]
+      operationId: revokeAdminMCPOAuthGrant
+      summary: Idempotently revoke one MCP OAuth 2.1 grant
+      security:
+        - adminBearer: []
+        - dashboardSession: []
+      parameters:
+        - name: grant_id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-f0-9]{24}$'
+      responses:
+        '200':
+          description: Revoked grant metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MCPOAuthGrant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/admin/administrators:
     get:
       tags: [Administration]
@@ -2115,6 +2283,93 @@ components:
           format: date-time
         current:
           type: boolean
+    MCPOAuthRequest:
+      type: object
+      additionalProperties: false
+      required: [id, client_id, client_name, redirect_uri, redirect_host, requested_write, expires_at, created_at]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-f0-9]{24}$'
+        client_id:
+          type: string
+          pattern: '^[a-f0-9]{24}$'
+        client_name:
+          type: string
+        redirect_uri:
+          type: string
+        redirect_host:
+          type: string
+        requested_write:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    MCPOAuthApproveRequest:
+      type: object
+      additionalProperties: false
+      required: [project_id]
+      properties:
+        project_id:
+          $ref: '#/components/schemas/Identifier'
+        allow_writes:
+          type: boolean
+          default: false
+    MCPOAuthDecision:
+      type: object
+      additionalProperties: false
+      required: [redirect_url]
+      properties:
+        grant_id:
+          type: string
+          pattern: '^[a-f0-9]{24}$'
+        redirect_url:
+          type: string
+    MCPOAuthGrantCollection:
+      type: object
+      additionalProperties: false
+      required: [grants]
+      properties:
+        grants:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/MCPOAuthGrant'
+        next_page_token:
+          type: string
+          minLength: 1
+          maxLength: 200
+    MCPOAuthGrant:
+      type: object
+      additionalProperties: false
+      required: [id, client_id, client_name, project_id, allow_writes, approved_by_actor_id, created_at]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-f0-9]{24}$'
+        client_id:
+          type: string
+          pattern: '^[a-f0-9]{24}$'
+        client_name:
+          type: string
+        project_id:
+          $ref: '#/components/schemas/Identifier'
+        allow_writes:
+          type: boolean
+        approved_by_actor_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
     ApplicationRequest:
       type: object
       additionalProperties: false

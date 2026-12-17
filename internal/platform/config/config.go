@@ -81,6 +81,8 @@ type Config struct {
 	TelemetryExportTimeout       time.Duration
 	// MCPEnabled serves the MCP endpoint at /mcp from the API process.
 	MCPEnabled bool
+	// MCPOAuthEnabled serves OAuth 2.1 authorization and discovery endpoints for /mcp.
+	MCPOAuthEnabled bool
 	// MCPMaxConcurrentRequestsPerKey bounds in-flight MCP requests for one API key.
 	MCPMaxConcurrentRequestsPerKey int
 	// PublicURL is the external base URL of the API, used only to print full store notification URLs.
@@ -93,36 +95,36 @@ func Load(getenv func(string) string) (Config, error) {
 	var err error
 	httpAddress, httpAddressEnvironment := resolveHTTPAddress(getenv)
 	cfg := Config{
-		HTTPAddress:                  httpAddress,
-		WorkerHTTPAddress:            valueOrDefault(getenv("IAPSTACK_WORKER_HTTP_ADDRESS"), defaultWorkerHTTPAddress),
-		ShutdownTimeout:              defaultShutdownTimeout,
-		ReadinessTimeout:             defaultReadinessTimeout,
-		LogLevel:                     slog.LevelInfo,
-		DatabaseURL:                  strings.TrimSpace(getenv("IAPSTACK_DATABASE_URL")),
-		AutoMigrate:                  false,
-		BootstrapAdminKey:            strings.TrimSpace(getenv("IAPSTACK_BOOTSTRAP_ADMIN_KEY")),
-		MetricsBearerToken:           strings.TrimSpace(getenv("IAPSTACK_METRICS_BEARER_TOKEN")),
-		WorkerID:                     strings.TrimSpace(getenv("IAPSTACK_WORKER_ID")),
-		WorkerPollInterval:           defaultWorkerPollInterval,
-		WorkerJobTimeout:             defaultWorkerJobTimeout,
-		WorkerConcurrency:            defaultWorkerConcurrency,
-		WorkerMaxAttempts:            defaultWorkerMaxAttempts,
-		QueueRetention:               defaultQueueRetention,
-		HTTPBodyLimit:                defaultHTTPBodyLimit,
-		OfferingDirectory:            strings.TrimSpace(getenv("IAPSTACK_OFFERING_DIRECTORY")),
-		AuthMaxConcurrentDerivations: defaultAuthMaxConcurrentDerivations,
-		ProviderTimeout:              defaultProviderTimeout,
-		HuaweiAllowPrivateNetworks:   false,
-		WebhookTimeout:               defaultWebhookTimeout,
-		WebhookAllowPrivateNetworks:  false,
-		TelemetryEndpoint:            strings.TrimSpace(getenv("IAPSTACK_GRAFANA_OTLP_ENDPOINT")),
-		TelemetryUsername:            strings.TrimSpace(getenv("IAPSTACK_GRAFANA_OTLP_USERNAME")),
-		TelemetryToken:               strings.TrimSpace(getenv("IAPSTACK_GRAFANA_OTLP_TOKEN")),
-		TelemetryEnvironment:         valueOrDefault(getenv("IAPSTACK_ENVIRONMENT"), "development"),
-		TelemetryExportInterval:      defaultTelemetryExportInterval,
-		TelemetryExportTimeout:       defaultTelemetryExportTimeout,
-		MCPEnabled:                   false,
-
+		HTTPAddress:                    httpAddress,
+		WorkerHTTPAddress:              valueOrDefault(getenv("IAPSTACK_WORKER_HTTP_ADDRESS"), defaultWorkerHTTPAddress),
+		ShutdownTimeout:                defaultShutdownTimeout,
+		ReadinessTimeout:               defaultReadinessTimeout,
+		LogLevel:                       slog.LevelInfo,
+		DatabaseURL:                    strings.TrimSpace(getenv("IAPSTACK_DATABASE_URL")),
+		AutoMigrate:                    false,
+		BootstrapAdminKey:              strings.TrimSpace(getenv("IAPSTACK_BOOTSTRAP_ADMIN_KEY")),
+		MetricsBearerToken:             strings.TrimSpace(getenv("IAPSTACK_METRICS_BEARER_TOKEN")),
+		WorkerID:                       strings.TrimSpace(getenv("IAPSTACK_WORKER_ID")),
+		WorkerPollInterval:             defaultWorkerPollInterval,
+		WorkerJobTimeout:               defaultWorkerJobTimeout,
+		WorkerConcurrency:              defaultWorkerConcurrency,
+		WorkerMaxAttempts:              defaultWorkerMaxAttempts,
+		QueueRetention:                 defaultQueueRetention,
+		HTTPBodyLimit:                  defaultHTTPBodyLimit,
+		OfferingDirectory:              strings.TrimSpace(getenv("IAPSTACK_OFFERING_DIRECTORY")),
+		AuthMaxConcurrentDerivations:   defaultAuthMaxConcurrentDerivations,
+		ProviderTimeout:                defaultProviderTimeout,
+		HuaweiAllowPrivateNetworks:     false,
+		WebhookTimeout:                 defaultWebhookTimeout,
+		WebhookAllowPrivateNetworks:    false,
+		TelemetryEndpoint:              strings.TrimSpace(getenv("IAPSTACK_GRAFANA_OTLP_ENDPOINT")),
+		TelemetryUsername:              strings.TrimSpace(getenv("IAPSTACK_GRAFANA_OTLP_USERNAME")),
+		TelemetryToken:                 strings.TrimSpace(getenv("IAPSTACK_GRAFANA_OTLP_TOKEN")),
+		TelemetryEnvironment:           valueOrDefault(getenv("IAPSTACK_ENVIRONMENT"), "development"),
+		TelemetryExportInterval:        defaultTelemetryExportInterval,
+		TelemetryExportTimeout:         defaultTelemetryExportTimeout,
+		MCPEnabled:                     false,
+		MCPOAuthEnabled:                false,
 		MCPMaxConcurrentRequestsPerKey: defaultMCPMaxConcurrentRequestsPerKey,
 	}
 
@@ -221,6 +223,11 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, err
 		}
 	}
+	if raw := strings.TrimSpace(getenv("IAPSTACK_MCP_OAUTH_ENABLED")); raw != "" {
+		if cfg.MCPOAuthEnabled, err = strictBoolean("IAPSTACK_MCP_OAUTH_ENABLED", raw); err != nil {
+			return Config{}, err
+		}
+	}
 	if raw := strings.TrimSpace(getenv("IAPSTACK_MCP_MAX_CONCURRENT_REQUESTS_PER_KEY")); raw != "" {
 		if cfg.MCPMaxConcurrentRequestsPerKey, err = positiveInteger("IAPSTACK_MCP_MAX_CONCURRENT_REQUESTS_PER_KEY", raw); err != nil {
 			return Config{}, err
@@ -230,6 +237,9 @@ func Load(getenv func(string) string) (Config, error) {
 		if cfg.PublicURL, err = publicURL(raw); err != nil {
 			return Config{}, err
 		}
+	}
+	if err := validateMCPOAuth(cfg); err != nil {
+		return Config{}, err
 	}
 	if cfg.MetricsBearerToken != "" && len(cfg.MetricsBearerToken) < minimumMetricsBearerTokenLength {
 		return Config{}, fmt.Errorf("IAPSTACK_METRICS_BEARER_TOKEN must be at least %d characters", minimumMetricsBearerTokenLength)
@@ -280,6 +290,39 @@ func validateTelemetry(cfg Config) error {
 		return fmt.Errorf("IAPSTACK_ENVIRONMENT must contain 1-32 letters, numbers, dots, underscores, or hyphens")
 	}
 	return nil
+}
+
+// validateMCPOAuth ensures OAuth 2.1 for /mcp is enabled only with MCP and an origin-only public URL.
+func validateMCPOAuth(cfg Config) error {
+	if !cfg.MCPOAuthEnabled {
+		return nil
+	}
+	if !cfg.MCPEnabled {
+		return fmt.Errorf("IAPSTACK_MCP_OAUTH_ENABLED requires IAPSTACK_MCP_ENABLED=true")
+	}
+	if cfg.PublicURL == "" {
+		return fmt.Errorf("IAPSTACK_MCP_OAUTH_ENABLED requires IAPSTACK_PUBLIC_URL")
+	}
+	parsed, err := url.Parse(cfg.PublicURL)
+	if err != nil {
+		return fmt.Errorf("IAPSTACK_PUBLIC_URL must be valid when IAPSTACK_MCP_OAUTH_ENABLED=true")
+	}
+	if parsed.Path != "" {
+		return fmt.Errorf("IAPSTACK_PUBLIC_URL must not contain a path when IAPSTACK_MCP_OAUTH_ENABLED=true")
+	}
+	if parsed.Scheme == "http" && !isLoopbackHost(parsed.Hostname()) {
+		return fmt.Errorf("IAPSTACK_PUBLIC_URL must use https (or loopback http) when IAPSTACK_MCP_OAUTH_ENABLED=true")
+	}
+	return nil
+}
+
+// isLoopbackHost reports whether host names the local machine for development OAuth issuers.
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // publicURL accepts one absolute HTTP or HTTPS base URL without credentials, query, or fragment and

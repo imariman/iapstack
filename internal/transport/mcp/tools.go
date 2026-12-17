@@ -209,7 +209,7 @@ func logUnofferedToolCalls(catalogue, offered map[string]bool, logger *slog.Logg
 				}
 				logger.Info("mcp tool call",
 					"tool", name,
-					"key_id", actor.KeyID,
+					"key_id", actor.AuditID,
 					"role", string(actor.Role),
 					"channel", string(actor.Channel),
 					"write", write,
@@ -366,7 +366,7 @@ func defineTool[In, Out any](
 		defer func() {
 			attributes := []any{
 				"tool", name,
-				"key_id", actor.KeyID,
+				"key_id", actor.AuditID,
 				"role", string(actor.Role),
 				"channel", string(actor.Channel),
 				"write", write,

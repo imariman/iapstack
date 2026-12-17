@@ -477,7 +477,40 @@
         </div>
         <p class="form-message" id="api-key-message" role="status"></p>
         <div class="api-key-list" id="api-key-list" aria-live="polite"></div>
+        <section class="administrator-section" aria-labelledby="mcp-oauth-grants-title">
+          <h3 id="mcp-oauth-grants-title">Connected MCP clients (OAuth)</h3>
+          <p class="dialog-copy">Hosted MCP clients authorized with OAuth 2.1 keep rotating refresh tokens until revoked. Revoking a grant cuts off both access and refresh tokens immediately.</p>
+          <p class="form-message" id="mcp-oauth-grants-message" role="status"></p>
+          <div class="api-key-list" id="mcp-oauth-grants-list" aria-live="polite"></div>
+        </section>
       </div>
+    </dialog>
+
+    <dialog id="mcp-oauth-consent-dialog" class="setup-dialog small-dialog" aria-labelledby="mcp-oauth-consent-title">
+      <form id="mcp-oauth-consent-form" method="dialog">
+        <div class="dialog-heading">
+          <div><h2 id="mcp-oauth-consent-title">Authorize MCP client</h2><span class="dialog-flag">OAuth 2.1</span></div>
+          <button class="icon-button" id="close-mcp-oauth-consent" type="button" aria-label="Close authorization dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <p class="dialog-copy" id="mcp-oauth-consent-copy">Review the client identity and pick the single project and access level it may use on the MCP endpoint.</p>
+        <div class="form-grid">
+          <label class="full-row">Client<code class="revoke-key-identity" id="mcp-oauth-client-name"></code></label>
+          <label class="full-row">Callback host<code class="revoke-key-identity" id="mcp-oauth-redirect-host"></code></label>
+          <label class="full-row">Requested scope<code class="revoke-key-identity" id="mcp-oauth-requested-scope"></code></label>
+          <label class="full-row">Project<select name="project_id" id="mcp-oauth-project" required></select></label>
+          <label class="full-row">Access level
+            <select name="allow_writes" id="mcp-oauth-access">
+              <option value="false" selected>Read only</option>
+              <option value="true">Allow writes</option>
+            </select>
+          </label>
+        </div>
+        <p class="form-message" id="mcp-oauth-consent-message" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" class="text-button" id="deny-mcp-oauth">Deny</button>
+          <button type="submit" class="primary-button" id="approve-mcp-oauth">Approve access</button>
+        </div>
+      </form>
     </dialog>
 
     <dialog id="revoke-key-dialog" class="setup-dialog small-dialog revoke-key-dialog">

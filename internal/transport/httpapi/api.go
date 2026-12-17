@@ -65,6 +65,7 @@ type API struct {
 	authentication    *auth.Service
 	adminSessions     *auth.AdminSessions
 	customerSessions  *auth.CustomerSessions
+	mcpOAuth          *auth.MCPOAuthService
 	credentials       *credentials.Service
 	webhooks          *webhooks.Service
 	verification      purchaseVerifier
@@ -91,9 +92,11 @@ type Dependencies struct {
 	Authentication   *auth.Service
 	AdminSessions    *auth.AdminSessions
 	CustomerSessions *auth.CustomerSessions
-	Credentials      *credentials.Service
-	Webhooks         *webhooks.Service
-	Verification     *verification.Service
+	// MCPOAuth manages OAuth 2.1 consent requests and grants for /mcp when configured.
+	MCPOAuth     *auth.MCPOAuthService
+	Credentials  *credentials.Service
+	Webhooks     *webhooks.Service
+	Verification *verification.Service
 	// Scheduler enqueues daily subscription refreshes; nil builds one from Operations, Protection, and Verification.
 	Scheduler        reconciliationScheduler
 	Huawei           *huawei.Adapter
@@ -249,6 +252,7 @@ func New(dependencies Dependencies) (*API, error) {
 		store: dependencies.Store, operations: dependencies.Operations, admin: dependencies.Admin,
 		authentication: dependencies.Authentication, adminSessions: dependencies.AdminSessions,
 		customerSessions: dependencies.CustomerSessions,
+		mcpOAuth:         dependencies.MCPOAuth,
 		credentials:      dependencies.Credentials,
 		webhooks:         dependencies.Webhooks, verification: dependencies.Verification,
 		huawei: dependencies.Huawei, apple: dependencies.Apple, googlePlay: dependencies.GooglePlay,
@@ -302,6 +306,11 @@ func (api *API) v1Routes() []v1Route {
 		{Method: http.MethodGet, Path: "/v1/admin/api-keys", OperationID: "listApiKeys", Handler: api.listAPIKeys},
 		{Method: http.MethodPost, Path: "/v1/admin/api-keys", OperationID: "createApiKey", Handler: api.createAPIKey},
 		{Method: http.MethodDelete, Path: "/v1/admin/api-keys/{key_id}", OperationID: "revokeApiKey", Handler: api.revokeAPIKey},
+		{Method: http.MethodGet, Path: "/v1/admin/mcp-oauth/requests/{request_id}", OperationID: "getAdminMCPOAuthRequest", Handler: api.getAdminMCPOAuthRequest},
+		{Method: http.MethodPost, Path: "/v1/admin/mcp-oauth/requests/{request_id}/approve", OperationID: "approveAdminMCPOAuthRequest", Handler: api.approveAdminMCPOAuthRequest},
+		{Method: http.MethodPost, Path: "/v1/admin/mcp-oauth/requests/{request_id}/deny", OperationID: "denyAdminMCPOAuthRequest", Handler: api.denyAdminMCPOAuthRequest},
+		{Method: http.MethodGet, Path: "/v1/admin/mcp-oauth/grants", OperationID: "listAdminMCPOAuthGrants", Handler: api.listAdminMCPOAuthGrants},
+		{Method: http.MethodDelete, Path: "/v1/admin/mcp-oauth/grants/{grant_id}", OperationID: "revokeAdminMCPOAuthGrant", Handler: api.revokeAdminMCPOAuthGrant},
 		{Method: http.MethodGet, Path: "/v1/admin/administrators", OperationID: "listAdministrators", Handler: api.listAdministrators},
 		{Method: http.MethodPost, Path: "/v1/admin/administrators", OperationID: "createAdministrator", Handler: api.createAdministrator},
 		{Method: http.MethodPut, Path: "/v1/admin/administrators/{administrator_id}/password", OperationID: "setAdministratorPassword", Handler: api.setAdministratorPassword},
