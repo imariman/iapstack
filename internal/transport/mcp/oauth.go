@@ -38,6 +38,10 @@ const (
 	oauthRegisterPerIPLimit = 10
 	// oauthRegisterGlobalLimit bounds dynamic client registrations across all callers per minute.
 	oauthRegisterGlobalLimit = 60
+	// oauthAuthorizePerIPLimit bounds unauthenticated authorization requests per caller address per minute.
+	oauthAuthorizePerIPLimit = 30
+	// oauthAuthorizeGlobalLimit bounds unauthenticated authorization requests across all callers per minute.
+	oauthAuthorizeGlobalLimit = 180
 	// oauthTokenPerIPLimit bounds token and revocation calls per caller address per minute.
 	oauthTokenPerIPLimit = 60
 	// oauthRateMaxEntries caps in-memory per-IP buckets to prevent memory growth under IP floods.
@@ -53,12 +57,13 @@ type OAuthOptions struct {
 
 // OAuthHandler serves RFC 9728 / RFC 8414 discovery, RFC 7591 DCR, and OAuth 2.1 endpoints for /mcp.
 type OAuthHandler struct {
-	service       *auth.MCPOAuthService
-	publicURL     string
-	logger        *slog.Logger
-	registerLimit *windowLimiter
-	tokenLimit    *windowLimiter
-	clock         func() time.Time
+	service        *auth.MCPOAuthService
+	publicURL      string
+	logger         *slog.Logger
+	registerLimit  *windowLimiter
+	authorizeLimit *windowLimiter
+	tokenLimit     *windowLimiter
+	clock          func() time.Time
 }
 
 // windowLimiter enforces bounded per-key and optional global fixed-window request limits in memory.
@@ -139,12 +144,13 @@ func NewOAuthHandler(options OAuthOptions) (*OAuthHandler, error) {
 		logger = slog.Default()
 	}
 	return &OAuthHandler{
-		service:       options.Service,
-		publicURL:     publicURL,
-		logger:        logger,
-		registerLimit: newWindowLimiter(oauthRegisterPerIPLimit, oauthRegisterGlobalLimit),
-		tokenLimit:    newWindowLimiter(oauthTokenPerIPLimit, 0),
-		clock:         time.Now,
+		service:        options.Service,
+		publicURL:      publicURL,
+		logger:         logger,
+		registerLimit:  newWindowLimiter(oauthRegisterPerIPLimit, oauthRegisterGlobalLimit),
+		authorizeLimit: newWindowLimiter(oauthAuthorizePerIPLimit, oauthAuthorizeGlobalLimit),
+		tokenLimit:     newWindowLimiter(oauthTokenPerIPLimit, 0),
+		clock:          time.Now,
 	}, nil
 }
 
@@ -241,6 +247,11 @@ func (handler *OAuthHandler) registerClient(writer http.ResponseWriter, request 
 
 // authorize validates OAuth 2.1 parameters and redirects the browser to the dashboard consent screen.
 func (handler *OAuthHandler) authorize(writer http.ResponseWriter, request *http.Request) {
+	if !handler.authorizeLimit.allow(callerKey(request), handler.clock().UTC()) {
+		writer.Header().Set("Retry-After", "60")
+		writeOAuthError(writer, http.StatusTooManyRequests, "temporarily_unavailable", "too many authorization requests")
+		return
+	}
 	query := request.URL.Query()
 	requestID, err := handler.service.StartAuthorization(request.Context(), auth.MCPOAuthAuthorizeInput{
 		ResponseType:        query.Get("response_type"),

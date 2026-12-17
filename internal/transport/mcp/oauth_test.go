@@ -418,3 +418,43 @@ func TestMCPOAuthEndToEndFlow(t *testing.T) {
 		t.Fatalf("MCP after revoke = %d, want 401", afterRevokeRec.Code)
 	}
 }
+
+// TestMCPOAuthAuthorizeRateLimit verifies /oauth/authorize enforces per-caller rate limits with 429 and Retry-After.
+func TestMCPOAuthAuthorizeRateLimit(t *testing.T) {
+	t.Parallel()
+
+	oauthStore := newMemoryMCPOAuthStore()
+	oauthService, err := auth.NewMCPOAuthService(oauthStore, "https://iap.example.com")
+	if err != nil {
+		t.Fatalf("NewMCPOAuthService() error = %v", err)
+	}
+	oauthHandler, err := NewOAuthHandler(OAuthOptions{
+		Service:   oauthService,
+		PublicURL: "https://iap.example.com",
+		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	if err != nil {
+		t.Fatalf("NewOAuthHandler() error = %v", err)
+	}
+
+	for attempt := 0; attempt < oauthAuthorizePerIPLimit; attempt++ {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, OAuthAuthorizePath+"?response_type=code", nil)
+		req.RemoteAddr = "203.0.113.55:12345"
+		oauthHandler.ServeHTTP(rec, req)
+		if rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("attempt %d unexpectedly rate-limited", attempt+1)
+		}
+	}
+
+	limitedRec := httptest.NewRecorder()
+	limitedReq := httptest.NewRequest(http.MethodGet, OAuthAuthorizePath+"?response_type=code", nil)
+	limitedReq.RemoteAddr = "203.0.113.55:12346"
+	oauthHandler.ServeHTTP(limitedRec, limitedReq)
+	if limitedRec.Code != http.StatusTooManyRequests {
+		t.Fatalf("rate-limited /oauth/authorize status = %d, want 429", limitedRec.Code)
+	}
+	if limitedRec.Header().Get("Retry-After") != "60" {
+		t.Fatalf("Retry-After = %q, want 60", limitedRec.Header().Get("Retry-After"))
+	}
+}

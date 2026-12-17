@@ -142,7 +142,7 @@ Registration, recorded in [ADR-0009](adr/0009-mcp-oauth-authorization.md).
    - `/oauth/revoke`
 3. Point the hosted MCP client at `https://iap.example.com/mcp`. On the first unauthenticated
    request, `/mcp` returns `401 Unauthorized` with
-   `WWW-Authenticate: Bearer resource_metadata="https://iap.example.com/.well-known/oauth-protected-resource/mcp"`.
+   `WWW-Authenticate: Bearer realm="iapstack-mcp", resource_metadata="https://iap.example.com/.well-known/oauth-protected-resource"`.
 4. The client registers dynamically at `POST /oauth/register` and opens the operator's
    browser at `/oauth/authorize`, which redirects to `/dashboard/?oauth_request=<id>`.
 5. Sign in to the dashboard as a stored administrator (the bootstrap admin key cannot

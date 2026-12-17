@@ -172,20 +172,13 @@ func (service *MCPOAuthService) RegisterClient(
 		grantTypes = []string{"authorization_code", "refresh_token"}
 	}
 	hasAuthCode := false
-	cleanedGrants := make([]string, 0, len(grantTypes))
-	seenGrants := make(map[string]struct{}, len(grantTypes))
 	for _, grantType := range grantTypes {
-		trimmed := strings.TrimSpace(grantType)
-		switch trimmed {
+		switch strings.TrimSpace(grantType) {
 		case "authorization_code":
 			hasAuthCode = true
 		case "refresh_token":
 		default:
 			return MCPOAuthClient{}, oauthBadRequest("invalid_client_metadata", "unsupported grant_type requested")
-		}
-		if _, exists := seenGrants[trimmed]; !exists {
-			seenGrants[trimmed] = struct{}{}
-			cleanedGrants = append(cleanedGrants, trimmed)
 		}
 	}
 	if !hasAuthCode {
@@ -233,11 +226,13 @@ func (service *MCPOAuthService) RegisterClient(
 	if err := service.store.PutMCPOAuthClient(ctx, record); err != nil {
 		return MCPOAuthClient{}, fmt.Errorf("store MCP OAuth client: %w", err)
 	}
+	// Every registered MCP client receives the fixed authorization_code + refresh_token pair
+	// that this authorization server issues and honors (RFC 7591 section 3.2.1).
 	return MCPOAuthClient{
 		ClientID:                clientID,
 		ClientName:              clientName,
 		RedirectURIs:            redirects,
-		GrantTypes:              cleanedGrants,
+		GrantTypes:              []string{"authorization_code", "refresh_token"},
 		ResponseTypes:           []string{"code"},
 		TokenEndpointAuthMethod: "none",
 		IssuedAt:                now,

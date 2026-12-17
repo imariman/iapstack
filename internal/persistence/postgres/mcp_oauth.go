@@ -20,6 +20,8 @@ const (
 	mcpOAuthLastUsedThrottle = 5 * time.Minute
 	// mcpOAuthCleanupRetention keeps recently expired codes briefly so replay attempts still trigger revocation.
 	mcpOAuthCleanupRetention = 24 * time.Hour
+	// mcpOAuthUnusedClientRetention bounds how long abandoned DCR clients without requests or grants stay stored.
+	mcpOAuthUnusedClientRetention = 30 * 24 * time.Hour
 )
 
 // PutMCPOAuthClient persists one newly registered public MCP OAuth client.
@@ -34,6 +36,15 @@ func (store *Store) PutMCPOAuthClient(ctx context.Context, record persistence.MC
 		return validation.Wrap(errors.New("MCP OAuth client requires 1 to 10 redirect URIs"))
 	}
 	return store.transact(ctx, pgx.ReadCommitted, func(repository *transaction) error {
+		cutoff := record.CreatedAt.UTC().Add(-mcpOAuthUnusedClientRetention)
+		if _, err := repository.tx.Exec(ctx, `
+			DELETE FROM mcp_oauth_clients c
+			WHERE c.created_at < $1
+			  AND NOT EXISTS (SELECT 1 FROM mcp_oauth_requests r WHERE r.client_id = c.id)
+			  AND NOT EXISTS (SELECT 1 FROM mcp_oauth_grants g WHERE g.client_id = c.id)
+		`, cutoff); err != nil {
+			return classifyError("prune unused MCP OAuth clients", err)
+		}
 		_, err := repository.tx.Exec(ctx, `
 			INSERT INTO mcp_oauth_clients (id, client_name, redirect_uris, created_at)
 			VALUES ($1, $2, $3, $4)

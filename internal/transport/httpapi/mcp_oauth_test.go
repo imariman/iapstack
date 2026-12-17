@@ -284,3 +284,37 @@ func TestAdminMCPOAuthConsentAndGrants(t *testing.T) {
 		t.Fatalf("revoke grant = %d %s", revokeRec.Code, revokeRec.Body.String())
 	}
 }
+
+// TestAdminMCPOAuthGrantsReturnsNotFoundWhenDisabled verifies listAdminMCPOAuthGrants returns 404 when OAuth is off.
+func TestAdminMCPOAuthGrantsReturnsNotFoundWhenDisabled(t *testing.T) {
+	t.Parallel()
+
+	keyStore := &keyLifecycleStore{
+		records:   make(map[string]persistence.APIKeyRecord),
+		revokedAt: make(map[string]time.Time),
+	}
+	authentication, err := auth.NewService(keyStore, testBootstrapAdminKey, 4)
+	if err != nil {
+		t.Fatalf("NewService() error = %v", err)
+	}
+	adminBearer, err := authentication.Create(context.Background(), auth.Principal{Role: persistence.APIKeyRoleAdmin})
+	if err != nil {
+		t.Fatalf("Create(admin) error = %v", err)
+	}
+	api := &API{
+		authentication: authentication,
+		bodyLimit:      1 << 20,
+	}
+	mux := http.NewServeMux()
+	for _, route := range api.v1Routes() {
+		mux.HandleFunc(route.Method+" "+serveMuxPath(route.Path), route.Handler)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/admin/mcp-oauth/grants", nil)
+	req.Header.Set("Authorization", "Bearer "+adminBearer)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"not_found"`) {
+		t.Fatalf("disabled list grants = %d %s, want 404 not_found", rec.Code, rec.Body.String())
+	}
+}

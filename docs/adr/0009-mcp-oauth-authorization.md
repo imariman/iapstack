@@ -51,10 +51,13 @@ The API process mounts bounded-cardinality routes for:
 
 Public MCP clients register dynamically through `POST /oauth/register` with
 `token_endpoint_auth_method: "none"`, `response_types: ["code"]`, and `grant_types` restricted to
-`authorization_code` and optional `refresh_token`. Every registered redirect URI must be an
-absolute URI with no fragment and no userinfo, using either `https://` with a non-private host or
-loopback `http://` (`localhost`, `127.0.0.1`, `[::1]`) per RFC 8252. Registration requests are
-bounded in body size and rate-limited per caller to prevent storage flooding.
+`authorization_code` and `refresh_token` (normalized in the registration response to the fixed
+`["authorization_code", "refresh_token"]` pair that IAPStack issues and honors). Every registered
+redirect URI must be an absolute URI with no fragment and no userinfo, using either `https://` with
+a non-private host or loopback `http://` (`localhost`, `127.0.0.1`, `[::1]`) per RFC 8252.
+Registration and authorization requests are bounded in body size and rate-limited per caller and
+globally, and abandoned clients with no requests or grants older than 30 days are pruned
+opportunistically to prevent storage flooding.
 
 ### Authorization, PKCE, and dashboard consent
 
@@ -69,7 +72,7 @@ the browser to `/dashboard/?oauth_request=<request_id>`. The dashboard authentic
 administrator using its existing password sign-in or stored admin-key session (never the bootstrap
 key, which has no durable audit identity). The signed-in administrator chooses the target project
 and whether to allow writes (`allow_writes`), then approves or denies through the documented v1
-admin endpoints (`/v1/admin/mcp-oauth/requests/{request_id}:approve` and `:deny`). Approval
+admin endpoints (`/v1/admin/mcp-oauth/requests/{request_id}/approve` and `/deny`). Approval
 atomically consumes the request, inserts a durable grant in `mcp_oauth_grants`, and mints a
 single-use 5-minute authorization code in `mcp_oauth_codes`.
 

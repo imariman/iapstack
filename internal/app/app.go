@@ -213,9 +213,12 @@ func runAPI(
 	if err != nil {
 		return err
 	}
-	mcpOAuthService, err := auth.NewMCPOAuthService(store, cfg.PublicURL)
-	if err != nil {
-		return err
+	var mcpOAuthService *auth.MCPOAuthService
+	if cfg.MCPOAuthEnabled {
+		mcpOAuthService, err = auth.NewMCPOAuthService(store, cfg.PublicURL)
+		if err != nil {
+			return err
+		}
 	}
 	financialReportService, err := financialreports.NewService(
 		store, logger, financialreports.DefaultByteLimit, financialreports.DefaultRowLimit,

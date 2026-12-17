@@ -482,9 +482,20 @@ func TestMCPOAuthRejectsUnsafeRedirectURIsAndPlainPKCE(t *testing.T) {
 	client, err := service.RegisterClient(ctx, auth.MCPOAuthClientRegistration{
 		ClientName:   "Valid Client",
 		RedirectURIs: []string{"https://claude.ai/cb"},
+		GrantTypes:   []string{"authorization_code"},
 	})
 	if err != nil {
 		t.Fatalf("RegisterClient(valid) error = %v", err)
+	}
+	if len(client.GrantTypes) != 2 || client.GrantTypes[0] != "authorization_code" || client.GrantTypes[1] != "refresh_token" {
+		t.Fatalf("RegisterClient() normalized GrantTypes = %v, want [authorization_code refresh_token]", client.GrantTypes)
+	}
+	if _, err := service.RegisterClient(ctx, auth.MCPOAuthClientRegistration{
+		ClientName:   "No Auth Code",
+		RedirectURIs: []string{"https://claude.ai/cb"},
+		GrantTypes:   []string{"refresh_token"},
+	}); err == nil {
+		t.Fatal("RegisterClient(refresh_token only) error = nil, want rejection")
 	}
 	_, challenge := pkcePair("test-pkce-verifier-with-more-than-forty-three-characters-012345")
 	if _, err := service.StartAuthorization(ctx, auth.MCPOAuthAuthorizeInput{

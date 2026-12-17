@@ -193,4 +193,30 @@ func TestMCPOAuthStoreLifecycle(t *testing.T) {
 	if revokedSummary.RevokedAt == nil {
 		t.Fatalf("RevokeMCPOAuthGrant() RevokedAt = nil")
 	}
+
+	// Verify opportunistic pruning deletes abandoned clients older than 30 days while keeping clients with grants.
+	staleClient := persistence.MCPOAuthClientRecord{
+		ID:           "client-stale",
+		ClientName:   "Abandoned Client",
+		RedirectURIs: []string{"https://example.com/cb"},
+		CreatedAt:    now.Add(-31 * 24 * time.Hour),
+	}
+	if err := store.PutMCPOAuthClient(database.ctx, staleClient); err != nil {
+		t.Fatalf("PutMCPOAuthClient(stale) error = %v", err)
+	}
+	freshClient := persistence.MCPOAuthClientRecord{
+		ID:           "client-fresh",
+		ClientName:   "Fresh Client",
+		RedirectURIs: []string{"https://example.com/cb"},
+		CreatedAt:    now.Add(20 * time.Minute),
+	}
+	if err := store.PutMCPOAuthClient(database.ctx, freshClient); err != nil {
+		t.Fatalf("PutMCPOAuthClient(fresh) error = %v", err)
+	}
+	if _, err := store.MCPOAuthClient(database.ctx, staleClient.ID); !errors.Is(err, persistence.ErrNotFound) {
+		t.Fatalf("MCPOAuthClient(stale) error = %v, want ErrNotFound after pruning", err)
+	}
+	if _, err := store.MCPOAuthClient(database.ctx, client.ID); err != nil {
+		t.Fatalf("MCPOAuthClient(active grant client) error = %v", err)
+	}
 }

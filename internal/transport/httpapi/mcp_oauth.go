@@ -144,8 +144,7 @@ func (api *API) listAdminMCPOAuthGrants(writer http.ResponseWriter, request *htt
 		return
 	}
 	if api.mcpOAuth == nil {
-		writer.Header().Set("Cache-Control", "no-store")
-		writeJSON(writer, http.StatusOK, mcpOAuthGrantCollectionResponse{Grants: []mcpOAuthGrantResponse{}})
+		writeAPIError(writer, request, http.StatusNotFound, "not_found", "MCP OAuth is not configured")
 		return
 	}
 	page, err := api.mcpOAuth.Grants(request.Context(), request.URL.Query().Get("page_token"))
