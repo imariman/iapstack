@@ -81,13 +81,16 @@ func OpenStore(ctx context.Context, databaseURL string) (*Store, error) {
 	return store, nil
 }
 
-// NewStore validates an existing PostgreSQL pool and verifies connectivity.
+// NewStore validates an existing PostgreSQL pool, connectivity, and runtime schemas.
 func NewStore(ctx context.Context, pool *pgxpool.Pool) (*Store, error) {
 	if pool == nil {
 		return nil, errors.New("postgresql pool is required")
 	}
 	store := &Store{pool: pool}
 	if err := store.Ping(ctx); err != nil {
+		return nil, err
+	}
+	if err := validateRiverSchema(ctx, pool); err != nil {
 		return nil, err
 	}
 	riverClient, err := river.NewClient(riverpgxv5.New(pool), &river.Config{})
@@ -98,7 +101,9 @@ func NewStore(ctx context.Context, pool *pgxpool.Pool) (*Store, error) {
 	return store, nil
 }
 
-// Ping verifies PostgreSQL connectivity and exact runtime schema compatibility.
+// Ping verifies PostgreSQL connectivity and exact application schema version.
+// River migration validation runs once during NewStore so frequent readiness probes
+// stay lightweight and avoid repeated information_schema catalog scans.
 func (store *Store) Ping(ctx context.Context) error {
 	if store == nil || store.pool == nil {
 		return errors.New("postgresql store is not initialized")
@@ -113,7 +118,7 @@ func (store *Store) Ping(ctx context.Context) error {
 	if version != LatestVersion {
 		return fmt.Errorf("postgresql schema version is %d, require %d: %w", version, LatestVersion, ErrSchemaVersionMismatch)
 	}
-	return validateRiverSchema(ctx, store.pool)
+	return nil
 }
 
 // Transact executes one callback in a serializable PostgreSQL transaction.

@@ -420,6 +420,24 @@ func TestStorePingRejectsOutdatedSchema(t *testing.T) {
 	}
 }
 
+// TestOpenStoreRejectsMissingRiverSchema verifies startup validates River migrations while
+// ongoing readiness pings skip catalog-heavy River schema checks.
+func TestOpenStoreRejectsMissingRiverSchema(t *testing.T) {
+	database := openTestDatabase(t, postgres.LatestVersion)
+	store := openRepositoryStore(t, database.ctx)
+	databaseURL := os.Getenv(testDatabaseURLKey)
+	if err := postgres.RemoveRiver(database.ctx, databaseURL); err != nil {
+		t.Fatalf("RemoveRiver() error = %v", err)
+	}
+
+	if err := store.Ping(database.ctx); err != nil {
+		t.Fatalf("Ping() error = %v, want nil when PostgreSQL and schema_version are healthy", err)
+	}
+	if _, err := postgres.OpenStore(database.ctx, databaseURL); !errors.Is(err, postgres.ErrRiverSchemaVersionMismatch) {
+		t.Fatalf("OpenStore() error = %v, want ErrRiverSchemaVersionMismatch", err)
+	}
+}
+
 // TestCatalogRepositories verifies scoped application, customer, and product graph lookups.
 func TestCatalogRepositories(t *testing.T) {
 	database := openTestDatabase(t, postgres.LatestVersion)
