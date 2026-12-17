@@ -56,10 +56,20 @@ type Authenticator interface {
 	Authenticate(context.Context, string) (auth.Principal, error)
 }
 
+// OAuthAuthenticator verifies one MCP OAuth 2.1 access token.
+type OAuthAuthenticator interface {
+	// AuthenticateAccessToken returns the agent principal for one OAuth access token.
+	AuthenticateAccessToken(context.Context, string) (auth.Principal, error)
+}
+
 // Options configures the MCP endpoint.
 type Options struct {
 	Authentication Authenticator
-	ControlPlane   *controlplane.Service
+	// OAuthAuthentication verifies MCP OAuth access tokens when IAPSTACK_MCP_OAUTH_ENABLED=true.
+	OAuthAuthentication OAuthAuthenticator
+	// OAuthResourceMetadataURL advertises RFC 9728 metadata in WWW-Authenticate challenges when set.
+	OAuthResourceMetadataURL string
+	ControlPlane             *controlplane.Service
 	// BodyLimit bounds one request body in bytes. It reuses IAPSTACK_HTTP_BODY_LIMIT.
 	BodyLimit int64
 	// MaxConcurrentRequestsPerKey bounds in-flight requests per API key. Zero uses the default.
@@ -71,10 +81,12 @@ type Options struct {
 
 // Handler authenticates, limits, and serves MCP requests over stateless Streamable HTTP.
 type Handler struct {
-	authentication Authenticator
-	limiter        *keyLimiter
-	streamable     http.Handler
-	logger         *slog.Logger
+	authentication      Authenticator
+	oauthAuthentication OAuthAuthenticator
+	resourceMetadataURL string
+	limiter             *keyLimiter
+	streamable          http.Handler
+	logger              *slog.Logger
 }
 
 // actorContextKey stores the authenticated control-plane actor on the request context.
@@ -136,10 +148,12 @@ func NewHandler(options Options) (*Handler, error) {
 		DisableLocalhostProtection: true,
 	})
 	return &Handler{
-		authentication: options.Authentication,
-		limiter:        newKeyLimiter(options.MaxConcurrentRequestsPerKey),
-		streamable:     streamable,
-		logger:         options.Logger,
+		authentication:      options.Authentication,
+		oauthAuthentication: options.OAuthAuthentication,
+		resourceMetadataURL: strings.TrimSpace(options.OAuthResourceMetadataURL),
+		limiter:             newKeyLimiter(options.MaxConcurrentRequestsPerKey),
+		streamable:          streamable,
+		logger:              options.Logger,
 	}, nil
 }
 
@@ -159,13 +173,13 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 	if !ok {
 		return
 	}
-	if !handler.limiter.acquire(actor.KeyID) {
+	if !handler.limiter.acquire(actor.AuditID) {
 		writer.Header().Set("Retry-After", retryAfterSeconds)
 		writeRejection(writer, http.StatusTooManyRequests, "too_many_requests",
 			"too many concurrent requests for this API key")
 		return
 	}
-	defer handler.limiter.release(actor.KeyID)
+	defer handler.limiter.release(actor.AuditID)
 	handler.streamable.ServeHTTP(
 		&noStoreWriter{ResponseWriter: writer},
 		request.WithContext(context.WithValue(request.Context(), actorContextKey{}, actor)),
@@ -194,18 +208,28 @@ func (writer *noStoreWriter) Unwrap() http.ResponseWriter {
 	return writer.ResponseWriter
 }
 
-// authenticate accepts stored agent and administrator API keys and nothing else.
+// authenticate accepts stored agent and administrator API keys, plus MCP OAuth access tokens when enabled.
 func (handler *Handler) authenticate(writer http.ResponseWriter, request *http.Request) (controlplane.Actor, bool) {
 	token, ok := strictBearerToken(request.Header.Get("Authorization"))
 	if !ok {
-		writeUnauthorized(writer)
+		handler.writeUnauthorized(writer)
 		return controlplane.Actor{}, false
 	}
-	principal, err := handler.authentication.Authenticate(request.Context(), token)
+	var principal auth.Principal
+	var err error
+	if auth.IsMCPOAuthAccessToken(token) {
+		if handler.oauthAuthentication == nil {
+			handler.writeUnauthorized(writer)
+			return controlplane.Actor{}, false
+		}
+		principal, err = handler.oauthAuthentication.AuthenticateAccessToken(request.Context(), token)
+	} else {
+		principal, err = handler.authentication.Authenticate(request.Context(), token)
+	}
 	switch {
 	case err == nil:
 	case errors.Is(err, auth.ErrUnauthorized):
-		writeUnauthorized(writer)
+		handler.writeUnauthorized(writer)
 		return controlplane.Actor{}, false
 	case errors.Is(err, auth.ErrCapacity) || errors.Is(err, persistence.ErrUnavailable):
 		writer.Header().Set("Retry-After", retryAfterSeconds)
@@ -218,7 +242,7 @@ func (handler *Handler) authenticate(writer http.ResponseWriter, request *http.R
 		return controlplane.Actor{}, false
 	}
 	switch {
-	case principal.Role == persistence.APIKeyRoleAgent && principal.KeyID != "":
+	case principal.Role == persistence.APIKeyRoleAgent && (principal.KeyID != "" || principal.GrantID != ""):
 	case principal.Role == persistence.APIKeyRoleAdmin && principal.KeyID != "":
 	case principal.Role == persistence.APIKeyRoleAdmin:
 		writeRejection(writer, http.StatusForbidden, "forbidden",
@@ -263,10 +287,14 @@ func strictBearerToken(header string) (string, bool) {
 	return token, true
 }
 
-// writeUnauthorized writes the bearer challenge for a missing or invalid API key.
-func writeUnauthorized(writer http.ResponseWriter) {
-	writer.Header().Set("WWW-Authenticate", bearerRealm)
-	writeRejection(writer, http.StatusUnauthorized, "unauthorized", "a valid API key bearer is required")
+// writeUnauthorized writes the bearer challenge for a missing or invalid API key or OAuth token.
+func (handler *Handler) writeUnauthorized(writer http.ResponseWriter) {
+	challenge := bearerRealm
+	if handler.resourceMetadataURL != "" {
+		challenge += `, resource_metadata="` + handler.resourceMetadataURL + `"`
+	}
+	writer.Header().Set("WWW-Authenticate", challenge)
+	writeRejection(writer, http.StatusUnauthorized, "unauthorized", "a valid bearer credential is required")
 }
 
 // writeRejection writes one JSON error envelope without request data.

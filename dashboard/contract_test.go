@@ -38,6 +38,11 @@ func TestDashboardUsesDocumentedAdminOperations(t *testing.T) {
 		{method: http.MethodGet, path: "/v1/admin/api-keys", operationID: "listApiKeys"},
 		{method: http.MethodPost, path: "/v1/admin/api-keys", operationID: "createApiKey"},
 		{method: http.MethodDelete, path: "/v1/admin/api-keys/{key_id}", operationID: "revokeApiKey"},
+		{method: http.MethodGet, path: "/v1/admin/mcp-oauth/requests/{request_id}", operationID: "getAdminMCPOAuthRequest"},
+		{method: http.MethodPost, path: "/v1/admin/mcp-oauth/requests/{request_id}/approve", operationID: "approveAdminMCPOAuthRequest"},
+		{method: http.MethodPost, path: "/v1/admin/mcp-oauth/requests/{request_id}/deny", operationID: "denyAdminMCPOAuthRequest"},
+		{method: http.MethodGet, path: "/v1/admin/mcp-oauth/grants", operationID: "listAdminMCPOAuthGrants"},
+		{method: http.MethodDelete, path: "/v1/admin/mcp-oauth/grants/{grant_id}", operationID: "revokeAdminMCPOAuthGrant"},
 		{method: http.MethodGet, path: "/v1/admin/projects", operationID: "listAdminProjects"},
 		{method: http.MethodGet, path: "/v1/admin/projects/{project_id}/overview", operationID: "getAdminProjectOverview"},
 		{method: http.MethodGet, path: "/v1/admin/projects/{project_id}/subscription-metrics", operationID: "getAdminSubscriptionMetrics"},
@@ -89,6 +94,10 @@ func TestDashboardUsesDocumentedAdminOperations(t *testing.T) {
 		"ManualGrant":              {"status", "reason", "actor_key_id", "revoked_at", "revocation_reason"},
 		"ManualGrantResult":        {"replay", "projections_changed", "webhooks_enqueued"},
 		"AdminTimelineEvent":       {"kind", "occurred_at", "status", "previous_lifecycle_state", "source"},
+		"MCPOAuthRequest":          {"id", "client_id", "client_name", "redirect_uri", "redirect_host", "requested_write"},
+		"MCPOAuthDecision":         {"redirect_url"},
+		"MCPOAuthGrantCollection":  {"grants", "next_page_token"},
+		"MCPOAuthGrant":            {"id", "client_id", "client_name", "project_id", "allow_writes", "approved_by_actor_id", "created_at", "last_used_at", "revoked_at"},
 	} {
 		reference := document.Components.Schemas[schema]
 		if reference == nil || reference.Value == nil {
@@ -114,6 +123,10 @@ func TestDashboardUsesDocumentedAdminOperations(t *testing.T) {
 		"grant_options", "canonical_customer_id", "idempotency_key", "duration_days", "ends_at",
 		"/subscription-metrics?",
 		"/apple-consumption",
+		"/v1/admin/mcp-oauth/requests/",
+		"/v1/admin/mcp-oauth/grants",
+		"/approve",
+		"/deny",
 	} {
 		if !strings.Contains(string(script), fragment) {
 			t.Errorf("dashboard script is missing documented route fragment %q", fragment)

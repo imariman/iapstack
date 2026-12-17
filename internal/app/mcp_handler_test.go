@@ -12,24 +12,38 @@ import (
 	"github.com/imariman/iapstack/internal/platform/config"
 )
 
-// TestNewMCPHandlerIsOptIn verifies the MCP endpoint exists only when IAPSTACK_MCP_ENABLED is true.
-func TestNewMCPHandlerIsOptIn(t *testing.T) {
+// TestNewMCPHandlersIsOptIn verifies the MCP endpoint and its OAuth handler exist only when enabled.
+func TestNewMCPHandlersIsOptIn(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	var store *postgres.Store
 	authentication, err := auth.NewService(store, "", 1)
 	if err != nil {
 		t.Fatalf("NewService() error = %v", err)
 	}
-
-	disabled, err := newMCPHandler(config.Config{HTTPBodyLimit: 1024, MCPMaxConcurrentRequestsPerKey: 4}, store, nil, authentication, nil, logger)
-	if err != nil || disabled != nil {
-		t.Fatalf("newMCPHandler() disabled = %v, %v, want no handler", disabled, err)
+	mcpOAuth, err := auth.NewMCPOAuthService(store, "https://iap.example.com")
+	if err != nil {
+		t.Fatalf("NewMCPOAuthService() error = %v", err)
 	}
-	enabled, err := newMCPHandler(config.Config{
+
+	disabled, disabledOAuth, err := newMCPHandlers(
+		config.Config{HTTPBodyLimit: 1024, MCPMaxConcurrentRequestsPerKey: 4},
+		store, nil, authentication, mcpOAuth, nil, logger,
+	)
+	if err != nil || disabled != nil || disabledOAuth != nil {
+		t.Fatalf("newMCPHandlers() disabled = (%v, %v, %v), want no handlers", disabled, disabledOAuth, err)
+	}
+	enabled, withoutOAuth, err := newMCPHandlers(config.Config{
 		HTTPBodyLimit: 1024, MCPEnabled: true, MCPMaxConcurrentRequestsPerKey: 4,
-	}, store, nil, authentication, nil, logger)
-	if err != nil || enabled == nil {
-		t.Fatalf("newMCPHandler() enabled = %v, %v, want a handler", enabled, err)
+	}, store, nil, authentication, mcpOAuth, nil, logger)
+	if err != nil || enabled == nil || withoutOAuth != nil {
+		t.Fatalf("newMCPHandlers() MCP only = (%v, %v, %v), want MCP handler without OAuth", enabled, withoutOAuth, err)
+	}
+	withMCP, withOAuth, err := newMCPHandlers(config.Config{
+		HTTPBodyLimit: 1024, MCPEnabled: true, MCPOAuthEnabled: true,
+		PublicURL: "https://iap.example.com", MCPMaxConcurrentRequestsPerKey: 4,
+	}, store, nil, authentication, mcpOAuth, nil, logger)
+	if err != nil || withMCP == nil || withOAuth == nil {
+		t.Fatalf("newMCPHandlers() MCP+OAuth = (%v, %v, %v), want both handlers", withMCP, withOAuth, err)
 	}
 }
 

@@ -80,6 +80,10 @@ func TestMigrationLifecycle(t *testing.T) {
 		"manual_grants",
 		"apple_consumption_requests",
 		"api_keys_project_idx",
+		"mcp_oauth_clients",
+		"mcp_oauth_requests",
+		"mcp_oauth_grants",
+		"mcp_oauth_codes",
 	}
 	assertRelations := func(exists bool) {
 		t.Helper()

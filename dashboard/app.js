@@ -115,6 +115,8 @@ const state = {
   overview: null,
   apiKeys: [],
   administrators: [],
+  mcpOAuthGrants: [],
+  pendingMCPOAuthRequest: null,
   sessionBootstrap: false,
   sessionUsername: "",
   pendingRevokeKey: null,
@@ -199,6 +201,18 @@ const elements = {
   apiKeyDialog: document.querySelector("#api-key-dialog"),
   apiKeyList: document.querySelector("#api-key-list"),
   apiKeyMessage: document.querySelector("#api-key-message"),
+  mcpOAuthGrantsList: document.querySelector("#mcp-oauth-grants-list"),
+  mcpOAuthGrantsMessage: document.querySelector("#mcp-oauth-grants-message"),
+  mcpOAuthConsentDialog: document.querySelector("#mcp-oauth-consent-dialog"),
+  mcpOAuthConsentForm: document.querySelector("#mcp-oauth-consent-form"),
+  mcpOAuthClientName: document.querySelector("#mcp-oauth-client-name"),
+  mcpOAuthRedirectHost: document.querySelector("#mcp-oauth-redirect-host"),
+  mcpOAuthRequestedScope: document.querySelector("#mcp-oauth-requested-scope"),
+  mcpOAuthProject: document.querySelector("#mcp-oauth-project"),
+  mcpOAuthAccess: document.querySelector("#mcp-oauth-access"),
+  mcpOAuthConsentMessage: document.querySelector("#mcp-oauth-consent-message"),
+  approveMCPOAuth: document.querySelector("#approve-mcp-oauth"),
+  denyMCPOAuth: document.querySelector("#deny-mcp-oauth"),
   createAdminKey: document.querySelector("#create-admin-key"),
   agentKeyForm: document.querySelector("#agent-key-form"),
   agentKeyProject: document.querySelector("#agent-key-project"),
@@ -452,6 +466,7 @@ async function openSession(form, createSession) {
     await loadProjects();
     renderBootstrapBanner();
     showAuthenticated(true);
+    await checkPendingMCPOAuthConsent();
   } catch (error) {
     failed = true;
     elements.adminKey.value = "";
@@ -1881,7 +1896,215 @@ async function openAPIKeyManager() {
   elements.administratorForm.reset();
   elements.administratorMessage.textContent = "";
   elements.apiKeyDialog.showModal();
-  await Promise.all([loadAPIKeys(), loadAdministrators()]);
+  await Promise.all([loadAPIKeys(), loadAdministrators(), loadMCPOAuthGrants()]);
+}
+
+// loadMCPOAuthGrants refreshes secret-free MCP OAuth grant summaries in the access dialog.
+async function loadMCPOAuthGrants(successMessage = "") {
+  elements.mcpOAuthGrantsMessage.textContent = "Loading connected MCP clients…";
+  elements.mcpOAuthGrantsMessage.className = "form-message working";
+  try {
+    const grants = [];
+    const seenTokens = new Set();
+    let pageToken = "";
+    const maxPages = 50;
+    for (let page = 0; page < maxPages; page += 1) {
+      const path = pageToken
+        ? `/v1/admin/mcp-oauth/grants?page_token=${encodeURIComponent(pageToken)}`
+        : "/v1/admin/mcp-oauth/grants";
+      const response = await apiRequest(path);
+      grants.push(...(response.grants || []));
+      const nextToken = response.next_page_token || "";
+      if (!nextToken || seenTokens.has(nextToken)) {
+        pageToken = "";
+        break;
+      }
+      seenTokens.add(nextToken);
+      pageToken = nextToken;
+    }
+    state.mcpOAuthGrants = grants;
+    renderMCPOAuthGrants();
+    if (pageToken) {
+      setFormMessage(elements.mcpOAuthGrantsMessage, "Older grants remain beyond the loaded pages.", "error");
+    } else {
+      setFormMessage(elements.mcpOAuthGrantsMessage, successMessage, successMessage ? "success" : "error");
+    }
+  } catch (error) {
+    if (error.status === 401) {
+      if (elements.apiKeyDialog.open) elements.apiKeyDialog.close();
+      logout();
+      elements.authMessage.textContent = errorMessage(error);
+      return;
+    }
+    if (error.status === 404) {
+      state.mcpOAuthGrants = [];
+      elements.mcpOAuthGrantsList.replaceChildren(
+        node("p", "empty-state", "MCP OAuth is disabled on this server. Set IAPSTACK_MCP_OAUTH_ENABLED=true and IAPSTACK_PUBLIC_URL to accept OAuth 2.1 clients."),
+      );
+      setFormMessage(elements.mcpOAuthGrantsMessage, "");
+      return;
+    }
+    setFormMessage(elements.mcpOAuthGrantsMessage, errorMessage(error));
+  }
+}
+
+// renderMCPOAuthGrants draws active and revoked MCP OAuth grants with immediate revocation buttons.
+function renderMCPOAuthGrants() {
+  elements.mcpOAuthGrantsList.replaceChildren();
+  if (!state.mcpOAuthGrants.length) {
+    elements.mcpOAuthGrantsList.append(
+      node("p", "empty-state", "No MCP OAuth clients have been authorized yet."),
+    );
+    return;
+  }
+  for (const grant of state.mcpOAuthGrants) {
+    const revokedGrant = Boolean(grant.revoked_at);
+    const card = node("article", `api-key-card${revokedGrant ? " revoked" : ""}`);
+    const identity = node("div", "api-key-identity");
+    const identityLine = node("div");
+    identityLine.append(
+      node("span", `status-badge ${revokedGrant ? "revoked" : "active"}`, revokedGrant ? "Revoked" : "Active"),
+      node("strong", "", grant.client_name || grant.client_id),
+      node("code", "", grant.id),
+    );
+    const usageParts = [`Created ${formatTime(grant.created_at)}`];
+    if (grant.last_used_at) usageParts.push(`Last used ${formatTime(grant.last_used_at)}`);
+    if (revokedGrant) usageParts.push(`Revoked ${formatTime(grant.revoked_at)}`);
+    if (grant.approved_by_actor_id) usageParts.push(`Approved by ${grant.approved_by_actor_id}`);
+    identity.append(identityLine, node("small", "", usageParts.join(" · ")));
+
+    const scope = node("div", "api-key-scope");
+    scope.append(
+      node("strong", "", `MCP · ${grant.project_id || "Unknown project"}`),
+      node("small", "", grant.allow_writes ? "Writes allowed" : "Read only"),
+    );
+
+    const revoke = node("button", "text-button", revokedGrant ? "Revoked" : "Revoke");
+    revoke.type = "button";
+    revoke.disabled = revokedGrant;
+    if (!revokedGrant) {
+      revoke.addEventListener("click", () => revokeMCPOAuthGrant(grant, revoke));
+    }
+    card.append(identity, scope, revoke);
+    elements.mcpOAuthGrantsList.append(card);
+  }
+}
+
+// revokeMCPOAuthGrant immediately revokes one MCP OAuth grant and refreshes the list.
+async function revokeMCPOAuthGrant(grant, button) {
+  button.disabled = true;
+  setFormMessage(elements.mcpOAuthGrantsMessage, `Revoking ${grant.client_name || grant.id}…`, "working");
+  try {
+    await apiRequest(`/v1/admin/mcp-oauth/grants/${encodeURIComponent(grant.id)}`, { method: "DELETE" });
+    await loadMCPOAuthGrants(`MCP OAuth grant ${grant.id} revoked.`);
+  } catch (error) {
+    button.disabled = false;
+    setFormMessage(elements.mcpOAuthGrantsMessage, errorMessage(error));
+  }
+}
+
+// clearPendingMCPOAuthQueryParam strips oauth_request from the URL without reloading the page.
+function clearPendingMCPOAuthQueryParam() {
+  const current = new URL(window.location.href);
+  if (!current.searchParams.has("oauth_request")) return;
+  current.searchParams.delete("oauth_request");
+  const cleaned = current.pathname + (current.searchParams.toString() ? `?${current.searchParams.toString()}` : "") + current.hash;
+  window.history.replaceState({}, "", cleaned);
+}
+
+// checkPendingMCPOAuthConsent inspects ?oauth_request=<id> after sign-in and opens the consent dialog.
+async function checkPendingMCPOAuthConsent() {
+  const params = new URLSearchParams(window.location.search);
+  const requestID = (params.get("oauth_request") || "").trim();
+  if (!requestID) return;
+  state.pendingMCPOAuthRequest = null;
+  setFormMessage(elements.mcpOAuthConsentMessage, "");
+  try {
+    const pending = await apiRequest(`/v1/admin/mcp-oauth/requests/${encodeURIComponent(requestID)}`);
+    state.pendingMCPOAuthRequest = pending;
+    elements.mcpOAuthClientName.textContent = `${pending.client_name || pending.client_id} (${pending.client_id})`;
+    elements.mcpOAuthRedirectHost.textContent = pending.redirect_host || pending.redirect_uri;
+    elements.mcpOAuthRequestedScope.textContent = pending.requested_write
+      ? "mcp:read mcp:write (read and write requested)"
+      : "mcp:read (read only requested)";
+    elements.mcpOAuthProject.replaceChildren();
+    for (const project of state.projects) {
+      const option = document.createElement("option");
+      option.value = project.id;
+      option.textContent = project.id;
+      if (project.id === state.selectedProject) option.selected = true;
+      elements.mcpOAuthProject.append(option);
+    }
+    elements.mcpOAuthAccess.value = "false";
+    const blockedBootstrap = state.sessionBootstrap;
+    const blockedNoProjects = state.projects.length === 0;
+    elements.approveMCPOAuth.disabled = blockedBootstrap || blockedNoProjects;
+    if (blockedBootstrap) {
+      setFormMessage(elements.mcpOAuthConsentMessage, "Create an administrator account or stored admin key before approving an MCP OAuth client.");
+    } else if (blockedNoProjects) {
+      setFormMessage(elements.mcpOAuthConsentMessage, "Create a project before approving an MCP OAuth client.");
+    }
+    elements.mcpOAuthConsentDialog.showModal();
+  } catch (error) {
+    clearPendingMCPOAuthQueryParam();
+    setGlobalMessage(`MCP OAuth request could not be opened: ${errorMessage(error)}`);
+  }
+}
+
+// approvePendingMCPOAuth submits consent approval and redirects back to the MCP client's callback.
+async function approvePendingMCPOAuth() {
+  const pending = state.pendingMCPOAuthRequest;
+  if (!pending) return;
+  const projectID = elements.mcpOAuthProject.value;
+  const allowWrites = elements.mcpOAuthAccess.value === "true";
+  if (!projectID) {
+    setFormMessage(elements.mcpOAuthConsentMessage, "Select a project to authorize.");
+    return;
+  }
+  setFormBusy(elements.mcpOAuthConsentForm, true);
+  setFormMessage(elements.mcpOAuthConsentMessage, "Approving MCP client…", "working");
+  try {
+    const decision = await apiRequest(`/v1/admin/mcp-oauth/requests/${encodeURIComponent(pending.id)}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ project_id: projectID, allow_writes: allowWrites }),
+    });
+    state.pendingMCPOAuthRequest = null;
+    clearPendingMCPOAuthQueryParam();
+    if (elements.mcpOAuthConsentDialog.open) elements.mcpOAuthConsentDialog.close();
+    if (decision?.redirect_url) {
+      window.location.assign(decision.redirect_url);
+    }
+  } catch (error) {
+    setFormMessage(elements.mcpOAuthConsentMessage, errorMessage(error));
+  } finally {
+    setFormBusy(elements.mcpOAuthConsentForm, false);
+  }
+}
+
+// denyPendingMCPOAuth rejects consent and redirects back to the MCP client with access_denied.
+async function denyPendingMCPOAuth() {
+  const pending = state.pendingMCPOAuthRequest;
+  if (!pending) {
+    if (elements.mcpOAuthConsentDialog.open) elements.mcpOAuthConsentDialog.close();
+    return;
+  }
+  setFormBusy(elements.mcpOAuthConsentForm, true);
+  setFormMessage(elements.mcpOAuthConsentMessage, "Denying MCP client…", "working");
+  try {
+    const decision = await apiRequest(`/v1/admin/mcp-oauth/requests/${encodeURIComponent(pending.id)}/deny`, {
+      method: "POST",
+    });
+    state.pendingMCPOAuthRequest = null;
+    clearPendingMCPOAuthQueryParam();
+    if (elements.mcpOAuthConsentDialog.open) elements.mcpOAuthConsentDialog.close();
+    if (decision?.redirect_url) {
+      window.location.assign(decision.redirect_url);
+    }
+  } catch (error) {
+    setFormMessage(elements.mcpOAuthConsentMessage, errorMessage(error));
+  } finally {
+    setFormBusy(elements.mcpOAuthConsentForm, false);
+  }
 }
 
 // loadAdministrators refreshes the administrator accounts that can sign in with a password.
@@ -3047,6 +3270,8 @@ async function logout() {
   state.overview = null;
   state.apiKeys = [];
   state.administrators = [];
+  state.mcpOAuthGrants = [];
+  state.pendingMCPOAuthRequest = null;
   state.sessionBootstrap = false;
   state.sessionUsername = "";
   renderBootstrapBanner();
@@ -3070,7 +3295,7 @@ async function logout() {
     elements.revokeGrantDialog, elements.grantDialog, elements.customerDetailDialog,
     elements.applicationDialog, elements.apiKeyDialog, elements.revokeKeyDialog,
     elements.customerDialog, elements.keyDialog, elements.setupDialog,
-    elements.passwordDialog, elements.deleteAdministratorDialog,
+    elements.passwordDialog, elements.deleteAdministratorDialog, elements.mcpOAuthConsentDialog,
   ]) {
     if (dialog.open) dialog.close();
   }
@@ -3219,6 +3444,17 @@ elements.confirmRevokeKey.addEventListener("click", revokePendingAPIKey);
 elements.revokeKeyDialog.addEventListener("close", () => {
   state.pendingRevokeKey = null;
   elements.revokeKeyIdentity.textContent = "";
+});
+
+elements.mcpOAuthConsentForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  approvePendingMCPOAuth();
+});
+elements.denyMCPOAuth.addEventListener("click", denyPendingMCPOAuth);
+document.querySelector("#close-mcp-oauth-consent").addEventListener("click", () => {
+  state.pendingMCPOAuthRequest = null;
+  clearPendingMCPOAuthQueryParam();
+  elements.mcpOAuthConsentDialog.close();
 });
 
 elements.logout.addEventListener("click", logout);
@@ -3578,6 +3814,7 @@ async function resumeDashboardSession() {
     state.sessionUsername = session?.username || "";
     renderBootstrapBanner();
     showAuthenticated(true);
+    await checkPendingMCPOAuthConsent();
   } catch (error) {
     state.sessionBootstrap = false;
     state.sessionUsername = "";

@@ -52,6 +52,8 @@ var (
 	_ persistence.Transaction = (*transaction)(nil)
 	// offeringCatalogContract verifies that Store can confirm offering products without a catalog write.
 	_ persistence.OfferingCatalog = (*Store)(nil)
+	// mcpOAuthStoreContract verifies that Store implements durable MCP OAuth 2.1 storage.
+	_ persistence.MCPOAuthStore = (*Store)(nil)
 )
 
 // OpenStore validates configuration, opens a PostgreSQL pool, and verifies connectivity.

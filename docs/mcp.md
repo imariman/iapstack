@@ -7,13 +7,15 @@ doing, which store reports are imported, and what setup is still missing. With a
 that may write, an agent can also grant and revoke access, attach customer aliases, and
 define entitlements, products, and store products.
 
-The endpoint is off by default and scoped by a dedicated `agent` API key, which is
-read-only unless it was created with `allow_writes`. Every tool calls the same
+The endpoint is off by default and scoped by either a dedicated `agent` API key or an
+OAuth 2.1 grant (see [OAuth 2.1 for hosted MCP clients](#oauth-21-for-hosted-mcp-clients)),
+both read-only unless explicitly granted `allow_writes`. Every tool calls the same
 control-plane service and authorization checks as the `/v1` HTTP API. Seven read tools
 return what an administrator can already read over `/v1`. `get_setup_status` has no
 `/v1` counterpart and reports presence, kinds, revisions, and a webhook origin only. The
-six write tools run the same writes as their `/v1` routes. The design is recorded in
-[ADR-0008](adr/0008-mcp-endpoint-for-agents.md).
+six write tools run the same writes as their `/v1` routes. The designs are recorded in
+[ADR-0008](adr/0008-mcp-endpoint-for-agents.md) and
+[ADR-0009](adr/0009-mcp-oauth-authorization.md).
 
 Tool catalogue version: 2
 
@@ -115,6 +117,50 @@ In `~/.codex/config.toml`. Codex sends the named environment variable as the bea
 url = "https://iap.example.com/mcp"
 bearer_token_env_var = "IAPSTACK_AGENT_KEY"
 ```
+
+## OAuth 2.1 for hosted MCP clients
+
+Hosted web and desktop clients such as Claude.ai, ChatGPT, and Claude Desktop discover
+authorization servers automatically instead of asking users to paste static API keys.
+IAPStack supports opt-in OAuth 2.1 with PKCE (`S256`) and RFC 7591 Dynamic Client
+Registration, recorded in [ADR-0009](adr/0009-mcp-oauth-authorization.md).
+
+### Enable OAuth 2.1
+
+1. Set `IAPSTACK_MCP_ENABLED=true`, `IAPSTACK_MCP_OAUTH_ENABLED=true`, and
+   `IAPSTACK_PUBLIC_URL=https://iap.example.com` (an origin-only HTTPS URL, or loopback
+   HTTP for local development; no path, query, or fragment) on the `server` or `api`
+   process and restart it.
+2. If your reverse proxy or ingress uses a path allow-list, forward these exact paths in
+   addition to `/mcp` and `/dashboard`:
+   - `/.well-known/oauth-protected-resource`
+   - `/.well-known/oauth-protected-resource/mcp`
+   - `/.well-known/oauth-authorization-server`
+   - `/oauth/register`
+   - `/oauth/authorize`
+   - `/oauth/token`
+   - `/oauth/revoke`
+3. Point the hosted MCP client at `https://iap.example.com/mcp`. On the first unauthenticated
+   request, `/mcp` returns `401 Unauthorized` with
+   `WWW-Authenticate: Bearer realm="iapstack-mcp", resource_metadata="https://iap.example.com/.well-known/oauth-protected-resource"`.
+4. The client registers dynamically at `POST /oauth/register` and opens the operator's
+   browser at `/oauth/authorize`, which redirects to `/dashboard/?oauth_request=<id>`.
+5. Sign in to the dashboard as a stored administrator (the bootstrap admin key cannot
+   approve OAuth clients), verify the client name and callback host, pick **one project**
+   and **Read only** (default) or **Allow writes**, and approve or deny.
+
+### Token lifecycle and revocation
+
+- Access tokens (`iapm_<grant_id>.<secret>`) expire after 1 hour.
+- Refresh tokens (`iapr_<grant_id>.<secret>`) expire after 30 days and rotate on every
+  refresh. Replaying a consumed authorization code or a superseded refresh token
+  immediately revokes the entire grant.
+- Operators inspect and revoke active grants at any time in the dashboard under
+  **Access → Connected MCP clients (OAuth)** or through `GET /v1/admin/mcp-oauth/grants`
+  and `DELETE /v1/admin/mcp-oauth/grants/{grant_id}`. Clients can also revoke their own
+  tokens at `POST /oauth/revoke`.
+- Writes performed with an OAuth grant record `oauth:<grant_id>` as the actor and `mcp`
+  as the channel in the audit trail and structured `mcp tool call` logs.
 
 ## Tool catalogue
 
