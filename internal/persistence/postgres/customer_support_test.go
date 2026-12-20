@@ -55,7 +55,8 @@ func TestManualGrantRepositoryFollowsClosureAndRevokes(t *testing.T) {
 		INSERT INTO applications (id, project_id, provider, environment, provider_application_id)
 		VALUES ('application-unmapped', $1, 'huawei_appgallery', 'sandbox', 'huawei-app-2')
 	`, fixture.projectID)
-	now := time.Date(2026, time.November, 18, 12, 0, 0, 0, time.UTC)
+	// Manual grant access is evaluated against the database clock, so the fixture must start in the past.
+	now := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
 	err := store.Transact(database.ctx, func(repository persistence.Transaction) error {
 		_, mergeErr := repository.MergeCustomers(database.ctx, persistence.CustomerMergeWrite{
 			ProjectID: projectID, CanonicalCustomerID: canonicalID, SourceCustomerID: "customer-merged",
