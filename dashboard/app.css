@@ -212,12 +212,10 @@ a {
 }
 
 .brand-mark svg {
-  fill: none;
-  height: 17px;
-  stroke: currentColor;
-  stroke-linejoin: round;
-  stroke-width: 2;
-  width: 17px;
+  fill: currentColor;
+  height: 19px;
+  stroke: none;
+  width: 19px;
 }
 
 .brand-lockup > span:last-child {
