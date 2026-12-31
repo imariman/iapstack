@@ -1,6 +1,6 @@
 name: iapstack_apple
 description: Apple StoreKit 2 companion for the provider-neutral IAPStack Flutter SDK.
-version: 0.1.0-sdk.3
+version: 0.1.0-sdk.4
 repository: https://github.com/imariman/iapstack/tree/main/sdk/flutter/iapstack_apple
 issue_tracker: https://github.com/imariman/iapstack/issues
 topics:
@@ -15,7 +15,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  iapstack: 0.1.0-sdk.3
+  iapstack: 0.1.0-sdk.4
   in_app_purchase: ^3.3.1
   in_app_purchase_storekit: ^0.4.17
 

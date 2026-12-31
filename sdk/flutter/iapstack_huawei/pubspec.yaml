@@ -1,6 +1,6 @@
 name: iapstack_huawei
 description: Huawei AppGallery IAP bridge for the provider-neutral IAPStack Flutter SDK.
-version: 0.1.0-sdk.3
+version: 0.1.0-sdk.4
 repository: https://github.com/imariman/iapstack/tree/main/sdk/flutter/iapstack_huawei
 issue_tracker: https://github.com/imariman/iapstack/issues
 topics:
@@ -16,7 +16,7 @@ dependencies:
   flutter:
     sdk: flutter
   huawei_iap: 6.14.0+300
-  iapstack: 0.1.0-sdk.3
+  iapstack: 0.1.0-sdk.4
 
 dev_dependencies:
   flutter_test:

@@ -85,8 +85,8 @@ infrastructure you run.
 Consumable fulfillment, hosted operation, and stores beyond these three are outside
 the v0.1 scope. Post-v0.1 features including customer migration, RevenueCat imports,
 offerings, Apple financial reports, subscription metrics, customer support tools, Apple
-refund consumption answers, and the opt-in MCP endpoint are previewed in
-[`v0.3.0-alpha.1`](https://github.com/imariman/iapstack/releases/tag/v0.3.0-alpha.1),
+refund consumption answers, and the opt-in MCP endpoint with OAuth 2.1 are previewed in
+[`v0.3.0-alpha.2`](https://github.com/imariman/iapstack/releases/tag/v0.3.0-alpha.2),
 but they are not part of the v0.1 release gate. See the [v0.1 scope](docs/v0.1-scope.md)
 for the full boundary.
 
@@ -231,10 +231,10 @@ an architecture overview, and code conventions.
 - [x] Customer migration, RevenueCat imports, offerings, and Apple financial reports (`v0.2.0-alpha.1`)
 - [x] Subscription metrics, customer support tools, and Apple refund consumption answers (`v0.3.0-alpha.1`)
 - [x] [MCP endpoint](docs/mcp.md) so AI agents can query and operate IAPStack with least-privilege keys (`v0.3.0-alpha.1`)
+- [x] OAuth authorization for the MCP endpoint, so hosted chat clients can connect (`v0.3.0-alpha.2`)
 - [ ] Pass the three-provider real-store gates and publish `v0.1.0-rc.1`
 - [ ] Publish stable `v0.1.0`
 - [ ] Publish versioned SDK packages ([#141](https://github.com/imariman/iapstack/issues/141))
-- [ ] OAuth authorization for the MCP endpoint, so hosted chat clients can connect ([#302](https://github.com/imariman/iapstack/issues/302))
 - [ ] Google Play and Huawei financial report recognition
 - [ ] Amazon Appstore and additional store adapters
 

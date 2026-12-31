@@ -87,8 +87,10 @@ IAPStackは、アプリ内課金をサーバー側で検証し、ストアのト
 - **柔軟な構成**：コンパクトな単一プロセス、またはAPIとワーカーの分割サービス
 
 消耗型アイテムの付与、ホスティングでの運用、上記3ストア以外のストアはv0.1のスコープ外です。
-顧客の移行、RevenueCatからのインポート、オファリング、Appleの財務レポートはすでに`main`にあり、
-[`v0.2.0-alpha.1`](https://github.com/imariman/iapstack/releases/tag/v0.2.0-alpha.1)で
+顧客の移行、RevenueCatからのインポート、オファリング、Appleの財務レポート、サブスクリプション指標、
+カスタマーサポートツール、Appleの返金に関する消費情報の回答、OAuth 2.1対応のオプトインMCPエンドポイントといった
+v0.1以降の機能は、
+[`v0.3.0-alpha.2`](https://github.com/imariman/iapstack/releases/tag/v0.3.0-alpha.2)で
 プレビューとして提供されていますが、v0.1のリリースゲートには含まれません。境界の全体は
 [v0.1スコープ](docs/v0.1-scope.md)を参照してください。
 
@@ -246,11 +248,12 @@ go vet ./... && go test -race -count=1 ./...
 - [x] 運用ダッシュボードと、クラウド、VM、Kubernetes向けのデプロイ定義
 - [x] Flutter、Swift、Kotlin、React Native、Go、TypeScriptのSDK
 - [x] 顧客の移行、RevenueCatからのインポート、オファリング、Appleの財務レポート（`v0.2.0-alpha.1`）
-- [x] サブスクリプション指標、カスタマーサポートツール、Appleの返金に関する消費情報の回答（`main` に実装済み、未リリース）
+- [x] サブスクリプション指標、カスタマーサポートツール、Appleの返金に関する消費情報の回答（`v0.3.0-alpha.1`）
+- [x] AIエージェントが最小権限のキーでIAPStackを照会・操作できる[MCPエンドポイント](docs/mcp.md)（`v0.3.0-alpha.1`）
+- [x] ホスト型チャットクライアントから接続するためのMCPエンドポイント向けOAuth認可（`v0.3.0-alpha.2`）
 - [ ] 3プロバイダーの実ストアゲートを通過し、`v0.1.0-rc.1`を公開する
 - [ ] 安定版`v0.1.0`を公開する
 - [ ] バージョン付きのSDKパッケージを公開する（[#141](https://github.com/imariman/iapstack/issues/141)）
-- [ ] AIエージェントが最小権限のキーでIAPStackを照会・操作できるMCPエンドポイント（[#285](https://github.com/imariman/iapstack/issues/285)）
 - [ ] Google PlayとHuaweiの財務レポートによる収益認識
 - [ ] Amazon Appstoreおよびその他のストアアダプター
 

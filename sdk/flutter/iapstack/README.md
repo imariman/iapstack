@@ -9,7 +9,7 @@ and exposes stable API error codes with request IDs.
 
 ```yaml
 dependencies:
-  iapstack: 0.1.0-sdk.3
+  iapstack: 0.1.0-sdk.4
 ```
 
 Use the exact version: `^0.1.0` does not match an `-sdk.N` prerelease. Add

@@ -86,8 +86,9 @@ IAPStack은 서버에서 인앱 구매를 검증하고 스토어 거래를 지�
 - **유연한 토폴로지**: 하나의 통합형(compact) 프로세스 또는 분리된 API 및 워커 서비스
 
 소모성 상품 지급, 호스팅 운영, 위 세 곳 이외의 스토어는 v0.1 범위에 포함되지 않습니다.
-고객 마이그레이션, RevenueCat 가져오기, 오퍼링, Apple 재무 보고서는 이미 `main`에 있으며
-[`v0.2.0-alpha.1`](https://github.com/imariman/iapstack/releases/tag/v0.2.0-alpha.1)에서
+고객 마이그레이션, RevenueCat 가져오기, 오퍼링, Apple 재무 보고서, 구독 지표, 고객 지원 도구,
+Apple 환불 소비 정보 응답, OAuth 2.1을 지원하는 선택형 MCP 엔드포인트 등 v0.1 이후 기능은
+[`v0.3.0-alpha.2`](https://github.com/imariman/iapstack/releases/tag/v0.3.0-alpha.2)에서
 미리 사용해 볼 수 있지만, v0.1 릴리스 게이트에는 포함되지 않습니다. 전체 경계는
 [v0.1 범위](docs/v0.1-scope.md)를 참고하세요.
 
@@ -244,11 +245,12 @@ go vet ./... && go test -race -count=1 ./...
 - [x] 운영 대시보드 및 클라우드, VM, Kubernetes용 배포 정의
 - [x] Flutter, Swift, Kotlin, React Native, Go, TypeScript SDK
 - [x] 고객 마이그레이션, RevenueCat 가져오기, 오퍼링, Apple 재무 보고서 (`v0.2.0-alpha.1`)
-- [x] 구독 지표, 고객 지원 도구, Apple 환불 소비 정보 응답 (`main`에 반영, 아직 미출시)
+- [x] 구독 지표, 고객 지원 도구, Apple 환불 소비 정보 응답 (`v0.3.0-alpha.1`)
+- [x] AI 에이전트가 최소 권한 키로 IAPStack을 조회하고 운영할 수 있는 [MCP 엔드포인트](docs/mcp.md) (`v0.3.0-alpha.1`)
+- [x] 호스팅된 채팅 클라이언트가 연결할 수 있는 MCP 엔드포인트용 OAuth 인증 (`v0.3.0-alpha.2`)
 - [ ] 세 프로바이더의 실제 스토어 게이트를 통과하고 `v0.1.0-rc.1` 게시
 - [ ] 안정 버전 `v0.1.0` 게시
 - [ ] 버전이 지정된 SDK 패키지 게시 ([#141](https://github.com/imariman/iapstack/issues/141))
-- [ ] AI 에이전트가 최소 권한 키로 IAPStack을 조회하고 운영할 수 있는 MCP 엔드포인트 ([#285](https://github.com/imariman/iapstack/issues/285))
 - [ ] Google Play 및 Huawei 재무 보고서 인식
 - [ ] Amazon Appstore 및 추가 스토어 어댑터
 

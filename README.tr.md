@@ -88,9 +88,10 @@ altyapıda kalır.
 - **Esnek topoloji**: tek bir kompakt süreç ya da ayrı API ve worker servisleri
 
 Tüketilebilir ürün teslimi, barındırılan işletim ve bu üçü dışındaki mağazalar v0.1
-kapsamı dışındadır. Müşteri taşıma, RevenueCat içe aktarma, teklifler (offerings) ve Apple
-finansal raporları `main` dalında zaten mevcuttur ve
-[`v0.2.0-alpha.1`](https://github.com/imariman/iapstack/releases/tag/v0.2.0-alpha.1)
+kapsamı dışındadır. Müşteri taşıma, RevenueCat içe aktarma, teklifler (offerings), Apple
+finansal raporları, abonelik metrikleri, müşteri destek araçları, Apple iade tüketim
+yanıtları ve OAuth 2.1 destekli isteğe bağlı MCP uç noktası gibi v0.1 sonrası özellikler
+[`v0.3.0-alpha.2`](https://github.com/imariman/iapstack/releases/tag/v0.3.0-alpha.2)
 ile önizleme olarak sunulur; ancak v0.1 sürüm kapısının parçası değildir. Sınırın tamamı
 için [v0.1 kapsamına](docs/v0.1-scope.md) bakın.
 
@@ -249,11 +250,12 @@ mimari genel bakışı ve kod kurallarını içerir.
 - [x] Operasyon paneli ve bulut, VM ve Kubernetes için dağıtım tanımları
 - [x] Flutter, Swift, Kotlin, React Native, Go ve TypeScript SDK'ları
 - [x] Müşteri taşıma, RevenueCat içe aktarma, teklifler ve Apple finansal raporları (`v0.2.0-alpha.1`)
-- [x] Abonelik metrikleri, müşteri destek araçları ve Apple iade tüketim yanıtları (`main` dalında, henüz yayımlanmadı)
+- [x] Abonelik metrikleri, müşteri destek araçları ve Apple iade tüketim yanıtları (`v0.3.0-alpha.1`)
+- [x] Yapay zekâ ajanlarının IAPStack'i en az yetkili anahtarlarla sorgulayıp yönetebilmesi için [MCP uç noktası](docs/mcp.md) (`v0.3.0-alpha.1`)
+- [x] Barındırılan sohbet istemcilerinin bağlanabilmesi için MCP uç noktası OAuth yetkilendirmesi (`v0.3.0-alpha.2`)
 - [ ] Üç sağlayıcılı gerçek mağaza kapılarını geçmek ve `v0.1.0-rc.1` sürümünü yayımlamak
 - [ ] Kararlı `v0.1.0` sürümünü yayımlamak
 - [ ] Sürümlü SDK paketlerini yayımlamak ([#141](https://github.com/imariman/iapstack/issues/141))
-- [ ] Yapay zekâ ajanlarının IAPStack'i en az yetkili anahtarlarla sorgulayıp yönetebilmesi için MCP uç noktası ([#285](https://github.com/imariman/iapstack/issues/285))
 - [ ] Google Play ve Huawei finansal raporlarında gelir tanıma
 - [ ] Amazon Appstore ve ek mağaza adaptörleri
 

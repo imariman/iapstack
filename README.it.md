@@ -90,9 +90,11 @@ decisioni di accesso restano su un'infrastruttura gestita da te.
 - **Topologia flessibile**: un unico processo compatto, oppure servizi API e worker separati
 
 L'evasione degli acquisti consumabili, l'operatività in hosting e gli store oltre questi
-tre sono fuori dall'ambito della v0.1. Migrazione dei clienti, importazioni da RevenueCat,
-offering e report finanziari Apple esistono già su `main` e sono disponibili in anteprima in
-[`v0.2.0-alpha.1`](https://github.com/imariman/iapstack/releases/tag/v0.2.0-alpha.1),
+tre sono fuori dall'ambito della v0.1. Le funzionalità post-v0.1, tra cui migrazione dei
+clienti, importazioni da RevenueCat, offering, report finanziari Apple, metriche degli
+abbonamenti, strumenti di assistenza clienti, risposte di consumo per i rimborsi Apple e
+l'endpoint MCP opzionale con OAuth 2.1, sono disponibili in anteprima in
+[`v0.3.0-alpha.2`](https://github.com/imariman/iapstack/releases/tag/v0.3.0-alpha.2),
 ma non fanno parte del release gate della v0.1. Consulta l'[ambito della v0.1](docs/v0.1-scope.md)
 per il perimetro completo.
 
@@ -253,11 +255,12 @@ convenzioni del codice.
 - [x] Dashboard operativa e definizioni di deployment per cloud, VM e Kubernetes
 - [x] SDK Flutter, Swift, Kotlin, React Native, Go e TypeScript
 - [x] Migrazione dei clienti, importazioni da RevenueCat, offering e report finanziari Apple (`v0.2.0-alpha.1`)
-- [x] Metriche degli abbonamenti, strumenti di assistenza clienti e risposte di consumo per i rimborsi Apple (su `main`, non ancora rilasciati)
+- [x] Metriche degli abbonamenti, strumenti di assistenza clienti e risposte di consumo per i rimborsi Apple (`v0.3.0-alpha.1`)
+- [x] [Endpoint MCP](docs/mcp.md) con cui gli agenti AI possono interrogare e gestire IAPStack con chiavi a privilegi minimi (`v0.3.0-alpha.1`)
+- [x] Autorizzazione OAuth per l'endpoint MCP, così i client di chat in hosting possono connettersi (`v0.3.0-alpha.2`)
 - [ ] Superare i gate con store reali per i tre provider e pubblicare `v0.1.0-rc.1`
 - [ ] Pubblicare la versione stabile `v0.1.0`
 - [ ] Pubblicare pacchetti SDK versionati ([#141](https://github.com/imariman/iapstack/issues/141))
-- [ ] Endpoint MCP con cui gli agenti AI possono interrogare e gestire IAPStack con chiavi a privilegi minimi ([#285](https://github.com/imariman/iapstack/issues/285))
 - [ ] Riconoscimento dei report finanziari di Google Play e Huawei
 - [ ] Amazon Appstore e altri adapter per store
 
