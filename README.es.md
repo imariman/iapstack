@@ -90,10 +90,12 @@ compra y las decisiones de acceso permanecen en infraestructura que tú gestiona
 - **Topología flexible**: un único proceso compacto, o servicios de API y worker separados
 
 El suministro de consumibles, la operación alojada y las tiendas distintas de estas tres
-quedan fuera del alcance de la v0.1. La migración de clientes, las importaciones desde
-RevenueCat, las ofertas (offerings) y los informes financieros de Apple ya existen en `main`
-y se presentan de forma preliminar en
-[`v0.2.0-alpha.1`](https://github.com/imariman/iapstack/releases/tag/v0.2.0-alpha.1),
+quedan fuera del alcance de la v0.1. Las funciones posteriores a la v0.1, incluidas la
+migración de clientes, las importaciones desde RevenueCat, las ofertas (offerings), los
+informes financieros de Apple, las métricas de suscripción, las herramientas de atención
+al cliente, las respuestas de consumo para reembolsos de Apple y el endpoint MCP opcional
+con OAuth 2.1, se presentan de forma preliminar en
+[`v0.3.0-alpha.2`](https://github.com/imariman/iapstack/releases/tag/v0.3.0-alpha.2),
 pero no forman parte del control de publicación de la v0.1. Consulta el
 [alcance de la v0.1](docs/v0.1-scope.md) para ver el límite completo.
 
@@ -254,11 +256,12 @@ convenciones de código.
 - [x] Panel de operaciones y definiciones de despliegue para la nube, VM y Kubernetes
 - [x] SDK de Flutter, Swift, Kotlin, React Native, Go y TypeScript
 - [x] Migración de clientes, importaciones desde RevenueCat, ofertas e informes financieros de Apple (`v0.2.0-alpha.1`)
-- [x] Métricas de suscripción, herramientas de atención al cliente y respuestas de consumo para reembolsos de Apple (en `main`, aún sin publicar)
+- [x] Métricas de suscripción, herramientas de atención al cliente y respuestas de consumo para reembolsos de Apple (`v0.3.0-alpha.1`)
+- [x] [Endpoint MCP](docs/mcp.md) para que los agentes de IA consulten y operen IAPStack con claves de privilegio mínimo (`v0.3.0-alpha.1`)
+- [x] Autorización OAuth para el endpoint MCP, para que puedan conectarse clientes de chat alojados (`v0.3.0-alpha.2`)
 - [ ] Superar los controles con tiendas reales de los tres proveedores y publicar `v0.1.0-rc.1`
 - [ ] Publicar la versión estable `v0.1.0`
 - [ ] Publicar paquetes versionados de los SDK ([#141](https://github.com/imariman/iapstack/issues/141))
-- [ ] Endpoint MCP para que los agentes de IA consulten y operen IAPStack con claves de privilegio mínimo ([#285](https://github.com/imariman/iapstack/issues/285))
 - [ ] Reconocimiento de informes financieros de Google Play y Huawei
 - [ ] Amazon Appstore y adaptadores para otras tiendas
 

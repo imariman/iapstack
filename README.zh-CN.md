@@ -77,7 +77,7 @@ IAPStack 是一个后端和控制面板，在服务端验证应用内购买，�
 - 面向 Flutter、iOS、Android 和 React Native 的**客户端 SDK**，以及供你自己的后端使用的 Go 和 TypeScript SDK
 - **灵活的拓扑**：一个一体化进程，或拆分为独立的 API 和 Worker 服务
 
-消耗型商品发放、托管运营，以及上述三个之外的商店，均不在 v0.1 范围内。客户迁移、RevenueCat 导入、产品方案（offerings）和 Apple 财务报表已在 `main` 上提供，并可在 [`v0.2.0-alpha.1`](https://github.com/imariman/iapstack/releases/tag/v0.2.0-alpha.1) 中预览，但它们不属于 v0.1 发布门槛。完整边界请参阅 [v0.1 范围](docs/v0.1-scope.md)。
+消耗型商品发放、托管运营，以及上述三个之外的商店，均不在 v0.1 范围内。v0.1 之后的功能（包括客户迁移、RevenueCat 导入、产品方案（offerings）、Apple 财务报表、订阅指标、客户支持工具、Apple 退款消耗信息响应，以及支持 OAuth 2.1 的可选 MCP 端点）已在 [`v0.3.0-alpha.2`](https://github.com/imariman/iapstack/releases/tag/v0.3.0-alpha.2) 中提供预览，但它们不属于 v0.1 发布门槛。完整边界请参阅 [v0.1 范围](docs/v0.1-scope.md)。
 
 <a id="quick-start"></a>
 
@@ -214,11 +214,12 @@ go vet ./... && go test -race -count=1 ./...
 - [x] 运维仪表盘，以及面向云平台、VM 和 Kubernetes 的部署定义
 - [x] Flutter、Swift、Kotlin、React Native、Go 和 TypeScript SDK
 - [x] 客户迁移、RevenueCat 导入、产品方案和 Apple 财务报表（`v0.2.0-alpha.1`）
-- [x] 订阅指标、客户支持工具和 Apple 退款消耗信息响应（已在 `main` 中，尚未发布）
+- [x] 订阅指标、客户支持工具和 Apple 退款消耗信息响应（`v0.3.0-alpha.1`）
+- [x] [MCP 端点](docs/mcp.md)，让 AI 智能体以最小权限密钥查询和操作 IAPStack（`v0.3.0-alpha.1`）
+- [x] MCP 端点的 OAuth 授权，以便托管的聊天客户端连接（`v0.3.0-alpha.2`）
 - [ ] 通过三个提供方的真实商店门槛并发布 `v0.1.0-rc.1`
 - [ ] 发布稳定版 `v0.1.0`
 - [ ] 发布带版本的 SDK 包（[#141](https://github.com/imariman/iapstack/issues/141)）
-- [ ] MCP 端点，让 AI 智能体以最小权限密钥查询和操作 IAPStack（[#285](https://github.com/imariman/iapstack/issues/285)）
 - [ ] Google Play 和 Huawei 财务报表收入确认
 - [ ] Amazon Appstore 及更多商店适配器
 
