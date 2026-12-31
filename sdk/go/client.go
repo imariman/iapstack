@@ -18,7 +18,7 @@ import (
 
 const (
 	// sdkVersion identifies this host package in X-IAPStack-SDK.
-	sdkVersion = "0.1.0-sdk.3"
+	sdkVersion = "0.1.0-sdk.4"
 	// jsonContentType is the only accepted v1 request and response media type.
 	jsonContentType = "application/json"
 )

@@ -1,6 +1,6 @@
 name: iapstack
 description: Provider-neutral Flutter and Dart client for the IAPStack v1 API.
-version: 0.1.0-sdk.3
+version: 0.1.0-sdk.4
 repository: https://github.com/imariman/iapstack/tree/main/sdk/flutter/iapstack
 issue_tracker: https://github.com/imariman/iapstack/issues
 topics:

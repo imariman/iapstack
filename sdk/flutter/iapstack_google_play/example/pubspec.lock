@@ -105,14 +105,14 @@ packages:
       path: "../../iapstack"
       relative: true
     source: path
-    version: "0.1.0-sdk.3"
+    version: "0.1.0-sdk.4"
   iapstack_google_play:
     dependency: "direct main"
     description:
       path: ".."
       relative: true
     source: path
-    version: "0.1.0-sdk.3"
+    version: "0.1.0-sdk.4"
   in_app_purchase:
     dependency: transitive
     description:

@@ -22,8 +22,8 @@ Use the provider-neutral package and this companion together:
 
 ```yaml
 dependencies:
-  iapstack: 0.1.0-sdk.3
-  iapstack_google_play: 0.1.0-sdk.3
+  iapstack: 0.1.0-sdk.4
+  iapstack_google_play: 0.1.0-sdk.4
 ```
 
 Use the exact version: `^0.1.0` does not match an `-sdk.N` prerelease.

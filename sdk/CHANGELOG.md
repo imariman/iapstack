@@ -1,6 +1,6 @@
 # SDK changelog
 
-## Unreleased
+## 0.1.0-sdk.4
 
 ### Breaking
 
